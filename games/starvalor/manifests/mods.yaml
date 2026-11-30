@@ -1,7 +1,6 @@
 # Star Valor Mod Manifest
 # Managed by modr (Generic BepInEx driver)
 version: 1
-
 mods:
   bepinex-configuration-manager:
     name: "BepInEx Configuration Manager"
@@ -11,7 +10,6 @@ mods:
     asset: "BepInEx5"
     enabled: true
     description: "In-game configuration manager for BepInEx 5 (F1 settings menu)"
-
   autopilot:
     name: Autopilot
     source: archive
@@ -19,7 +17,6 @@ mods:
     package_id: autopilot
     enabled: true
     description: Imported from local archive
-
   loot-tables:
     name: LootTables
     source: archive
@@ -27,11 +24,45 @@ mods:
     package_id: loot-tables
     enabled: true
     description: Imported from local archive
-
   unlimited-skill-resets:
     name: UnlimitedSkillResets
     source: archive
     url: /home/tylerkilburn/Downloads/UnlimitedSkillResets 1.2.1 70 1.2.1 2026-10-08T18-30Z l2Bz62Eaw.zip
     package_id: unlimited-skill-resets
+    enabled: true
+    description: Imported from local archive
+  ship-spawn-chance:
+    name: ShipSpawnChance
+    source: archive
+    url: /home/tylerkilburn/Downloads/ShipSpawnChance 1.4.1 80 1.4.1 2026-10-08T18-30Z hUK9WUplU.zip
+    package_id: ship-spawn-chance
+    enabled: true
+    description: Imported from local archive
+  fleet-command:
+    name: FleetCommand
+    source: archive
+    url: FleetCommand 2.7.0 78 2.7.0 2026-11-07T21-07Z 5gbRCgVjE.zip
+    package_id: fleet-command
+    enabled: true
+    description: Imported from local archive
+  map-filters:
+    name: MapFilters
+    source: archive
+    url: MapFilters 1.12.1 84 1.12.1 2026-10-20T19-45Z EGkf3GLog.zip
+    package_id: map-filters
+    enabled: true
+    description: Imported from local archive
+  bep-in-ex-plugins-new-game-options:
+    name: BepInEx\plugins\NewGameOptions
+    source: archive
+    url: NewGameOptions 1.6.1 85 1.6.1 2026-10-25T18-39Z ndaT2dO8z.zip
+    package_id: bep-in-ex-plugins-new-game-options
+    enabled: true
+    description: Imported from local archive
+  passenger-trainees:
+    name: PassengerTrainees
+    source: archive
+    url: PassengerTrainees 1.0.5 124 1.0.5 2026-10-14T05-21Z bT43zT7QC.zip
+    package_id: passenger-trainees
     enabled: true
     description: Imported from local archive

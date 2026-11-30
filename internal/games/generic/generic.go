@@ -2,6 +2,7 @@ package generic
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,6 +65,10 @@ func (g *GenericDriver) ResolvePaths(env *config.Environment, ws *workspace.Work
 						// Infer game root from BepInEx/plugins parent
 						resolvedGDir = filepath.Dir(filepath.Dir(resolvedMDir))
 					}
+					resolvedCfgDir := expandPath(cfgDir, home)
+					if resolvedCfgDir == "" && strings.Contains(resolvedMDir, "BepInEx") {
+						resolvedCfgDir = filepath.Join(filepath.Dir(resolvedMDir), "config")
+					}
 					// If on Steam Deck and the primary directory doesn't exist, check SD card mounts
 					if env.Machine == "steam-deck" {
 						if _, err := os.Stat(resolvedGDir); err != nil {
@@ -71,13 +76,14 @@ func (g *GenericDriver) ResolvePaths(env *config.Environment, ws *workspace.Work
 							if matches, _ := filepath.Glob(globPattern); len(matches) > 0 {
 								resolvedGDir = matches[0]
 								resolvedMDir = filepath.Join(resolvedGDir, "BepInEx", "plugins")
+								resolvedCfgDir = filepath.Join(resolvedGDir, "BepInEx", "config")
 							}
 						}
 					}
 					return &games.GamePaths{
 						GameDir:   resolvedGDir,
 						ModsDir:   resolvedMDir,
-						ConfigDir: expandPath(cfgDir, home),
+						ConfigDir: resolvedCfgDir,
 					}, nil
 				}
 			}
@@ -105,7 +111,49 @@ func (g *GenericDriver) PreApply(env *config.Environment, ws *workspace.Workspac
 }
 
 func (g *GenericDriver) PostApply(env *config.Environment, ws *workspace.Workspace, mf *manifest.Manifest, dryRun bool) (*games.ApplyResult, error) {
+	paths, err := g.ResolvePaths(env, ws)
+	if err != nil {
+		return nil, err
+	}
+
+	wsConfigDir := filepath.Join(ws.RootDir, "config")
+	if fi, err := os.Stat(wsConfigDir); err == nil && fi.IsDir() && paths.ConfigDir != "" {
+		entries, err := os.ReadDir(wsConfigDir)
+		if err == nil {
+			for _, e := range entries {
+				if e.IsDir() {
+					continue
+				}
+				srcFile := filepath.Join(wsConfigDir, e.Name())
+				dstFile := filepath.Join(paths.ConfigDir, e.Name())
+				if dryRun {
+					fmt.Printf("  \033[36m[DRY-RUN]\033[0m Would deploy mod config: %s -> %s\n", e.Name(), dstFile)
+				} else {
+					_ = os.MkdirAll(paths.ConfigDir, 0755)
+					_ = copyConfigFile(srcFile, dstFile)
+				}
+			}
+		}
+	}
+
 	return &games.ApplyResult{}, nil
+}
+
+func copyConfigFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+
+	_, err = io.Copy(out, in)
+	return err
 }
 
 func expandPath(path, home string) string {
