@@ -55,6 +55,8 @@ This repository is a centralized personal monorepo for managing, versioning, aut
 │   │   └── mods/                # vendor/ (cache), forked/, custom/
 │   ├── starvalor/               # Star Valor workspace
 │   │   ├── game.yaml            # Paths & driver spec (driver: generic)
+│   │   ├── config/              # BepInEx plugin configs (e.g., ShipSpawnChance.cfg)
+│   │   ├── docs/                # Star Valor references (ship-ids.md: dumped ship model IDs)
 │   │   ├── manifests/           # mods.yaml, mods.lock.yaml
 │   │   └── mods/                # vendor/ (cache), forked/, custom/
 │   └── helldivers-2/            # Helldivers 2 workspace (CLI: helldivers2, hd2; no Steam Deck)
