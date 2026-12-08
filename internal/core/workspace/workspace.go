@@ -17,6 +17,14 @@ type FrameworkSpec struct {
 	URL     string `yaml:"url"`
 }
 
+// CKANSpec defines CKAN metapackage settings for games managed via CKAN (e.g. Kerbal Space Program)
+type CKANSpec struct {
+	Binary         string   `yaml:"binary,omitempty"`
+	Metapackage    string   `yaml:"metapackage,omitempty"`
+	CompatVersions []string `yaml:"compat_versions,omitempty"`
+	NoRecommends   *bool    `yaml:"no_recommends,omitempty"`
+}
+
 // GameSpec holds configuration from game.yaml
 type GameSpec struct {
 	Name           string                       `yaml:"name"`
@@ -26,6 +34,7 @@ type GameSpec struct {
 	AllowSteamDeck *bool                        `yaml:"allow_steam_deck,omitempty"`
 	SteamDeck      *bool                        `yaml:"steam_deck,omitempty"`
 	Framework      *FrameworkSpec               `yaml:"framework,omitempty"`
+	CKAN           *CKANSpec                    `yaml:"ckan,omitempty"`
 	Paths          map[string]map[string]string `yaml:"paths"`
 }
 

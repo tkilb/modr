@@ -8,6 +8,7 @@ import (
 	"rimworld-mods/internal/games"
 	_ "rimworld-mods/internal/games/generic"
 	_ "rimworld-mods/internal/games/hd2"
+	_ "rimworld-mods/internal/games/ksp"
 	_ "rimworld-mods/internal/games/rimworld"
 )
 
@@ -44,13 +45,26 @@ func TestGetDriver(t *testing.T) {
 		t.Errorf("expected name 'helldivers2', got %s", h2.Name())
 	}
 
-	// Unknown driver should fall back to generic
-	fallback, err := games.GetDriver("some_unknown_game")
+	kspDrv, err := games.GetDriver("ksp")
 	if err != nil {
-		t.Fatalf("expected fallback to generic driver: %v", err)
+		t.Fatalf("failed to get ksp driver: %v", err)
 	}
-	if fallback.Name() != "generic" {
-		t.Errorf("expected fallback to 'generic', got %s", fallback.Name())
+	if kspDrv.Name() != "ksp" {
+		t.Errorf("expected name 'ksp', got %s", kspDrv.Name())
+	}
+
+	// Empty driver name should default to generic
+	defDrv, err := games.GetDriver("")
+	if err != nil {
+		t.Fatalf("expected empty driver name to default to generic: %v", err)
+	}
+	if defDrv.Name() != "generic" {
+		t.Errorf("expected default to 'generic', got %s", defDrv.Name())
+	}
+
+	// Explicitly named unknown driver should fail closed
+	if _, err := games.GetDriver("some_unknown_game"); err == nil {
+		t.Fatalf("expected error for unregistered driver name, got nil")
 	}
 }
 

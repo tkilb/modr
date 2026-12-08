@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 	"rimworld-mods/internal/config"
 	"rimworld-mods/internal/deck"
+	"rimworld-mods/internal/games"
 	"rimworld-mods/internal/games/generic"
 	"rimworld-mods/internal/manifest"
 )
@@ -78,6 +79,12 @@ func newStatusCmd(env *config.Environment) *cobra.Command {
 				fmt.Printf("Config Dir:            %s\n", paths.ConfigDir)
 			}
 			fmt.Println(strings.Repeat("=", 80))
+
+			if reporter, ok := driver.(games.StatusReporter); ok {
+				if err := reporter.PrintStatus(env, ws, paths); err != nil {
+					fmt.Printf("  %s[WARN] Driver status error: %v%s\n", colorYellow, err, colorReset)
+				}
+			}
 
 			mf, err := ws.LoadManifest()
 			if err != nil {

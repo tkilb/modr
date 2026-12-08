@@ -39,6 +39,25 @@ type CustomLinkDeployer interface {
 	DeployLinks(env *config.Environment, ws *workspace.Workspace, mf *manifest.Manifest, paths *GamePaths, dryRun bool) ([]linker.LinkResult, error)
 }
 
+// StatusReporter allows a game driver to render additional game-specific status information
+// during `modr status` (e.g. CKAN metapackage state for Kerbal Space Program).
+type StatusReporter interface {
+	PrintStatus(env *config.Environment, ws *workspace.Workspace, paths *GamePaths) error
+}
+
+// UpdateSummary summarizes driver-managed upstream updates.
+type UpdateSummary struct {
+	Updated   []string
+	Unchanged []string
+	Errors    []string
+}
+
+// CustomUpdater allows a game driver to run game-specific upstream update logic
+// alongside standard manifest updates (e.g. CKAN upgrades for Kerbal Space Program).
+type CustomUpdater interface {
+	Update(env *config.Environment, ws *workspace.Workspace, paths *GamePaths, targetMod string, dryRun bool) (*UpdateSummary, error)
+}
+
 var (
 	registryMu sync.RWMutex
 	drivers    = make(map[string]GameDriver)
@@ -51,21 +70,16 @@ func RegisterDriver(driver GameDriver) {
 	drivers[driver.Name()] = driver
 }
 
-// GetDriver retrieves a driver by name, falling back to generic driver if available
+// GetDriver retrieves a driver by name. Empty name defaults to generic;
+// explicitly named unknown drivers fail closed instead of falling back to generic.
 func GetDriver(name string) (GameDriver, error) {
 	registryMu.RLock()
 	defer registryMu.RUnlock()
 
+	if name == "" {
+		name = "generic"
+	}
 	if d, ok := drivers[name]; ok {
-		return d, nil
-	}
-	if name == "" || name == "generic" {
-		if d, ok := drivers["generic"]; ok {
-			return d, nil
-		}
-	}
-	// Fall back to generic driver if registered
-	if d, ok := drivers["generic"]; ok {
 		return d, nil
 	}
 

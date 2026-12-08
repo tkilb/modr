@@ -1,0 +1,9 @@
+# Kerbal Space Program (1) Non-CKAN Overlay Manifest
+# Declare only non-CKAN / manual overlays (e.g. Patreon mods) and custom ModuleManager patches here.
+# CKAN-managed mods (e.g. Community Lifeboat Project) live in manifests/modpack.ckan.
+mods:
+  lifeboat-fixes:
+    name: "Lifeboat Compatibility Fixes"
+    source: custom
+    enabled: true
+    description: "ModuleManager patches fixing Community Lifeboat modpack conflicts (MPE duplicate Parallax bodies)"
