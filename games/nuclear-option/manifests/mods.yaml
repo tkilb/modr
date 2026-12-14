@@ -1,0 +1,11 @@
+# Nuclear Option Mod Manifest
+# Managed by modr (Generic BepInEx 5 driver)
+version: 1
+mods:
+  loadout-presets-ui-overhaul:
+    name: "Loadout Presets & UI Overhaul"
+    source: archive
+    url: /home/tylerkilburn/Downloads/Tortitas-Loadout_Presets_UI_Overhaul-1.0.0.zip
+    package_id: loadout-presets
+    enabled: true
+    description: "Save/load named loadout presets per aircraft, weapon-type icons, cleaner UI theme, and flight-sim main menu (Tortitas 1.0.0)"

@@ -1,0 +1,22 @@
+name: nuclear-option
+display_name: "Nuclear Option"
+aliases:
+  - nuclearoption
+  - no
+driver: generic
+
+framework:
+  type: bepinex5
+  version: "5.4.23.5"
+  url: "https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.5/BepInEx_win_x64_5.4.23.5.zip"
+
+paths:
+  desktop:
+    game_dir: /mnt/gaming/SteamLibrary/steamapps/common/Nuclear Option
+    mods_dir: /mnt/gaming/SteamLibrary/steamapps/common/Nuclear Option/BepInEx/plugins
+  laptop:
+    game_dir: ~/.local/share/Steam/steamapps/common/Nuclear Option
+    mods_dir: ~/.local/share/Steam/steamapps/common/Nuclear Option/BepInEx/plugins
+  steam-deck:
+    game_dir: /run/media/steam-drive/steamapps/common/Nuclear Option
+    mods_dir: /run/media/steam-drive/steamapps/common/Nuclear Option/BepInEx/plugins
