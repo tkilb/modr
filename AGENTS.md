@@ -12,10 +12,7 @@ This repository is a centralized personal monorepo for managing, versioning, aut
 - **Unified Operational CLI (`modr`):** A native Go CLI (`cmd/modr`, `internal/`) that orchestrates all mod lifecycle operations across games without fragile shell script glue.
 - **Multi-Game Workspaces (`games/<game>/`):** Each game maintains an isolated workspace with its own `game.yaml` configuration, `manifests/` (`mods.yaml`, `mods.lock.yaml`), and `mods/` (`vendor/`, `forked/`, `custom/`).
 - **Session-Scoped Terminal Context:** Pure-Go TTY session context (`modr use <game>`) written to `/run/user/$UID/modr/` without requiring shell wrappers or `.zshrc` modifications.
-- **Game Driver Engine (`internal/games`):** Pluggable driver interface:
-  - `RimWorldDriver`: Topological DAG sorting over `About.xml` metadata (`internal/order`) and automatic `ModsConfig.xml` deployment.
-  - `GenericDriver`: Drop-in symlink manager for games requiring simple folder injection (e.g. BepInEx plugins in Star Valor).
-  - `HD2Driver`: Helldivers 2 driver with patch stacking (`.patch_0`, `.patch_1`, ...) and safe symlink reconciliation in `data/`. Strictly disallows Steam Deck execution and synchronization.
+- **Game Driver Engine (`internal/games`):** Pluggable driver interface (registered via blank imports in `cmd/modr/main.go`). Most games reuse `generic`; game-specific drivers live under `internal/games/<driver>/` (e.g., `rimworld` for `About.xml` DAG + `ModsConfig.xml`, `hd2` for `.patch_*` stacking, `ksp` for CKAN integration, `mw5` for `modlist.json` generation).
 - **Decoupled Mod Management:** Bypasses Steam Workshop client lock-in using CLI fetching (`steamcmd`, GitHub releases, git repos).
 - **Deterministic Pinning:** Uses declarative manifests and lockfiles with rollback capabilities.
 - **Idempotent Deployment:** Symlinks cached vendor mods, forked patches, and custom mods directly into game targets.
@@ -42,27 +39,19 @@ This repository is a centralized personal monorepo for managing, versioning, aut
 ├── internal/
 │   ├── config/                  # Host & path resolution
 │   ├── core/                    # Session context & workspace resolution
-│   ├── games/                   # Game drivers (generic, rimworld)
+│   ├── games/                   # Pluggable game drivers (see `internal/games/` for registered drivers)
 │   ├── fetcher/                 # SteamCMD, GitHub release, and Git fetch engine
 │   ├── linker/                  # Idempotent symlink reconciliation manager
 │   ├── order/                   # RimWorld About.xml topological DAG engine
 │   ├── updater/                 # Upstream API check and lockfile sync
 │   └── deck/                    # Remote SSH/rsync push/pull operations
-├── games/
-│   ├── rimworld/                # RimWorld workspace
-│   │   ├── game.yaml            # Paths & driver spec (driver: rimworld)
-│   │   ├── manifests/           # mods.yaml, mods.lock.yaml
-│   │   └── mods/                # vendor/ (cache), forked/, custom/
-│   ├── starvalor/               # Star Valor workspace
-│   │   ├── game.yaml            # Paths & driver spec (driver: generic)
-│   │   ├── config/              # BepInEx plugin configs (e.g., ShipSpawnChance.cfg)
-│   │   ├── docs/                # Star Valor references (ship-ids.md: dumped ship model IDs)
-│   │   ├── manifests/           # mods.yaml, mods.lock.yaml
-│   │   └── mods/                # vendor/ (cache), forked/, custom/
-│   └── helldivers-2/            # Helldivers 2 workspace (CLI: helldivers2, hd2; no Steam Deck)
-│       ├── game.yaml            # Paths & driver spec (driver: hd2, allow_steam_deck: false)
-│       ├── manifests/           # mods.yaml, mods.lock.yaml
-│       └── mods/                # vendor/ (cache), forked/, custom/
+├── games/                       # Per-game workspaces (run `modr games` or inspect `games/` to list)
+│   └── <game>/                  # Standard workspace layout
+│       ├── game.yaml            # Name, aliases, driver, Steam Deck support, and machine paths
+│       ├── manifests/           # mods.yaml, mods.lock.yaml (plus driver-specific manifests, e.g. modpack.ckan)
+│       ├── mods/                # vendor/ (git-ignored cache), forked/, custom/
+│       ├── config/              # Optional: game/plugin config files deployed by driver
+│       └── docs/                # Optional: game-specific reference notes
 └── templates/                   # Starter templates for custom mod scaffolding
 ```
 
@@ -71,11 +60,11 @@ This repository is a centralized personal monorepo for managing, versioning, aut
 ## 3. Autonomous Execution & Safety Boundaries
 
 ### Authorized Autonomous Operations
-As defined in [`GEMINI.md`](file:///home/tylerkilburn/Git/rimworld-mods/GEMINI.md), agents are authorized to autonomously execute local CLI tasks without asking for confirmation:
+Agents are authorized to autonomously execute local CLI tasks without asking for confirmation:
 - Compilation & Builds: `dotnet build`, `make build`, `make install`, `modr dev build <mod> --dry-run`.
 - Mod Management & Inspection: `modr status`, `modr apply --dry-run`, `modr update --dry-run`, `modr tidy --dry-run`, `modr order`, `modr deck push --check`, `modr deck push --dry-run`, `modr games`, `modr use`.
-- Local Read/Inspection/Search: `fd`, `rg`, `ls`, `cat`, Go test runs (`go test ./...`).
-- Scoped Editing: Use [`replace_file_content`](file:///home/tylerkilburn/Git/rimworld-mods) and [`write_to_file`](file:///home/tylerkilburn/Git/rimworld-mods) for precise modifications.
+- Local Read/Inspection/Search: `ls`, `find`, `rg`/`grep`, `cat`, Go test runs (`go test ./...`).
+- Scoped Editing: Prefer scoped file read/edit/write tools over shell commands for precise modifications.
 
 ### Operations Requiring Confirmation or User Hands-Off
 - **Never Commit Code:** Do not run `git commit` or suggest committing automatically; the user manages git commits manually.
@@ -89,7 +78,8 @@ As defined in [`GEMINI.md`](file:///home/tylerkilburn/Git/rimworld-mods/GEMINI.m
 
 ### Go Tooling (`modr`)
 - Adhere to idiomatic Go: explicit error handling, table-driven unit tests, and clean package separation in `internal/`.
-- Maintain build output path to [`bin/modr`](file:///home/tylerkilburn/Git/rimworld-mods/bin/modr) and installation to `~/bin/modr` (with `~/bin/rimmod` alias) via `make install`.
+- Maintain build output path to [`bin/modr`](file:///home/tylerkilburn/Git/modr/bin/modr) and installation to `~/bin/modr` via `make build && make install`. Note: `make install` depends on the `./bin/modr` file target and will not recompile if `bin/modr` already exists — always run `make build` after Go changes.
+- When adding a new game driver under `internal/games/<driver>/`, register it via `games.RegisterDriver(...)` in `init()`, add a blank import in `cmd/modr/main.go`, and add a registration test in `internal/games/driver_test.go`.
 - Dry-run flags: Every mutating command must provide `--dry-run` (`-n`) preview capabilities.
 
 ### Custom Mod Development
