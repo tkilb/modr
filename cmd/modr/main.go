@@ -14,6 +14,7 @@ import (
 	_ "rimworld-mods/internal/games/generic"
 	_ "rimworld-mods/internal/games/hd2"
 	_ "rimworld-mods/internal/games/ksp"
+	_ "rimworld-mods/internal/games/mw5"
 	_ "rimworld-mods/internal/games/rimworld"
 )
 

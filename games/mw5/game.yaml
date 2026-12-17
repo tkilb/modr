@@ -1,0 +1,14 @@
+name: mw5
+display_name: "MechWarrior 5: Mercenaries"
+aliases:
+  - mechwarrior5
+  - mechwarrior-5
+  - mw5mercs
+  - mw5-mercs
+driver: mw5
+allow_steam_deck: false
+
+paths:
+  desktop:
+    game_dir: /mnt/gaming/SteamLibrary/steamapps/common/MechWarrior 5 Mercenaries
+    mods_dir: /mnt/gaming/SteamLibrary/steamapps/common/MechWarrior 5 Mercenaries/MW5Mercs/Mods

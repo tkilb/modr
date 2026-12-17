@@ -9,6 +9,7 @@ import (
 	_ "rimworld-mods/internal/games/generic"
 	_ "rimworld-mods/internal/games/hd2"
 	_ "rimworld-mods/internal/games/ksp"
+	_ "rimworld-mods/internal/games/mw5"
 	_ "rimworld-mods/internal/games/rimworld"
 )
 
@@ -51,6 +52,14 @@ func TestGetDriver(t *testing.T) {
 	}
 	if kspDrv.Name() != "ksp" {
 		t.Errorf("expected name 'ksp', got %s", kspDrv.Name())
+	}
+
+	mw5Drv, err := games.GetDriver("mw5")
+	if err != nil {
+		t.Fatalf("failed to get mw5 driver: %v", err)
+	}
+	if mw5Drv.Name() != "mw5" {
+		t.Errorf("expected name 'mw5', got %s", mw5Drv.Name())
 	}
 
 	// Empty driver name should default to generic
