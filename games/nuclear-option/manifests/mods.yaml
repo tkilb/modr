@@ -15,9 +15,10 @@ mods:
     description: "Save/load named loadout presets per aircraft, weapon-type icons, cleaner UI theme, and flight-sim main menu (Tortitas 1.0.0)"
   noxmfd:
     name: NOXMFD
-    source: github_release
-    repo: roke77/NOXMFD
-    tag: latest
+    source: forked
+    upstream_repo: https://github.com/roke77/NOXMFD
+    upstream_branch: main
+    upstream_commit: 1a4217ba
     package_id: noxmfd
     enabled: true
-    description: Imported from local archive
+    description: "Soft fork adding /dash combat dashboard, live Unit.RCS, and LoadoutPresets weapon category icons (built from ~/Git/NOXMFD soft-fork/dash)"
