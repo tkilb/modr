@@ -78,7 +78,7 @@ Agents are authorized to autonomously execute local CLI tasks without asking for
 
 ### Go Tooling (`modr`)
 - Adhere to idiomatic Go: explicit error handling, table-driven unit tests, and clean package separation in `internal/`.
-- Maintain build output path to [`bin/modr`](file:///home/tylerkilburn/Git/modr/bin/modr) and installation to `~/bin/modr` via `make build && make install`. Note: `make install` depends on the `./bin/modr` file target and will not recompile if `bin/modr` already exists — always run `make build` after Go changes.
+- Maintain build output path to [`bin/modr`](file:///home/tylerkilburn/Git/modr/bin/modr) and installation to `~/bin/modr` via `make build && make install`. `make install` always rebuilds before linking; `~/bin/modr` is a symlink to `bin/modr`, so `make build` alone also updates an existing install.
 - When adding a new game driver under `internal/games/<driver>/`, register it via `games.RegisterDriver(...)` in `init()`, add a blank import in `cmd/modr/main.go`, and add a registration test in `internal/games/driver_test.go`.
 - Dry-run flags: Every mutating command must provide `--dry-run` (`-n`) preview capabilities.
 

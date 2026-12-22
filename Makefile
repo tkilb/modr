@@ -24,7 +24,7 @@ $(BIN):
 	@$(MAKE) build
 
 ##@ Installation
-install: $(BIN) ## Install modr CLI to $(BINDIR)/modr (default: ~/bin/modr)
+install: build ## Install modr CLI to $(BINDIR)/modr (default: ~/bin/modr)
 ifeq ($(findstring n,$(firstword -$(MAKEFLAGS))),n)
 	@echo "  [DRY-RUN] Would install $(abspath $(BIN)) -> $(INSTALL_BIN)"
 else
