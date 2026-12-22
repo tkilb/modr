@@ -338,13 +338,19 @@ func FetchAndStage(env *config.Environment, src *SourceInfo, dryRun bool) (*orde
 		}
 	}
 
-	// Generic mods (Star Valor, BepInEx plugins) without About.xml
+	// Generic mods (Star Valor, Nuclear Option, BepInEx plugins) without About.xml
 	name := deriveGenericModName(src, tempDir)
 	pkgID := ToKebabCase(name)
+	desc := "Imported from local archive"
+	if src.SourceType == "github_release" && src.Repo != "" {
+		desc = fmt.Sprintf("Imported from GitHub (%s)", src.Repo)
+	} else if src.SourceType == "git" && src.URL != "" {
+		desc = fmt.Sprintf("Imported from Git (%s)", src.URL)
+	}
 	return &order.ModMetaData{
 		Name:        name,
 		PackageID:   pkgID,
-		Description: "Imported from local archive",
+		Description: desc,
 	}, tempDir, cleanup, nil
 }
 
@@ -369,23 +375,37 @@ func copySingleFile(src, dst string) error {
 	return err
 }
 
+var trailingSemverRegex = regexp.MustCompile(`[-_][vV]?[0-9]+(?:\.[0-9]+)+$`)
+
 func deriveGenericModName(src *SourceInfo, dir string) string {
-	var dllNames []string
+	var binNames []string
 	_ = filepath.Walk(dir, func(p string, fi os.FileInfo, err error) error {
-		if err == nil && !fi.IsDir() && strings.HasSuffix(strings.ToLower(fi.Name()), ".dll") {
-			dllNames = append(dllNames, strings.TrimSuffix(fi.Name(), filepath.Ext(fi.Name())))
+		if err == nil && !fi.IsDir() {
+			lower := strings.ToLower(fi.Name())
+			if strings.HasSuffix(lower, ".dll") || strings.HasSuffix(lower, ".nobp") {
+				binNames = append(binNames, strings.TrimSuffix(fi.Name(), filepath.Ext(fi.Name())))
+			}
 		}
 		return nil
 	})
 
-	if len(dllNames) == 1 {
-		return dllNames[0]
+	if len(binNames) == 1 {
+		trimmed := trailingSemverRegex.ReplaceAllString(binNames[0], "")
+		if len(trimmed) >= 3 {
+			return trimmed
+		}
+		return binNames[0]
 	}
 
 	if src.ArchivePath != "" {
 		base := filepath.Base(src.ArchivePath)
 		base = strings.TrimSuffix(base, filepath.Ext(base))
 		return cleanModName(base)
+	}
+
+	if src.Repo != "" {
+		parts := strings.Split(src.Repo, "/")
+		return parts[len(parts)-1]
 	}
 
 	return "mod"

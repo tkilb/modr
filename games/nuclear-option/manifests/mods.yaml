@@ -22,3 +22,67 @@ mods:
     package_id: noxmfd
     enabled: true
     description: "Soft fork adding /dash combat dashboard, live Unit.RCS, and LoadoutPresets weapon category icons (built from ~/Git/NOXMFD soft-fork/dash)"
+  blueprinter:
+    name: Blueprinter
+    source: github_release
+    repo: nikkorap/NOBlueprinter-Releases
+    tag: latest
+    package_id: blueprinter
+    enabled: false
+    description: Imported from GitHub (nikkorap/NOBlueprinter-Releases)
+  aryx-fs-41-eclipse:
+    name: "Aryx FS-41 Eclipse"
+    source: github_release
+    repo: Aryx3D/Aryx-s-FS-41-Eclipse
+    tag: latest
+    package_id: aryx-fs-41-eclipse
+    enabled: false
+    description: Imported from GitHub (Aryx3D/Aryx-s-FS-41-Eclipse)
+  laser-rocket-fix:
+    name: LaserRocketFix
+    source: github_release
+    repo: downloadpizza/LaserRocketFix
+    tag: latest
+    package_id: laser-rocket-fix
+    enabled: true
+    description: Imported from GitHub (downloadpizza/LaserRocketFix)
+  fs-3-ternion:
+    name: "FS-3 Ternion"
+    source: github_release
+    repo: Primeva2082/ternion
+    tag: latest
+    package_id: fs-3-ternion
+    enabled: false
+    description: Imported from GitHub (Primeva2082/ternion)
+  aryx-f-99-shrike:
+    name: "Aryx F-99 Shrike"
+    source: github_release
+    repo: Aryx3D/Aryx-s-F-99-Shrike
+    tag: latest
+    package_id: aryx-f99-shrike
+    enabled: false
+    description: Imported from GitHub (Aryx3D/Aryx-s-F-99-Shrike)
+  xfs-21-helios:
+    name: "XFS-21 Helios"
+    source: github_release
+    repo: sal063/XFS-21-Helios
+    tag: latest
+    package_id: xfs-21-helios
+    enabled: false
+    description: Imported from GitHub (sal063/XFS-21-Helios)
+  fs-45-specter:
+    name: "FS-45 Specter"
+    source: github_release
+    repo: sal063/FS-45-Specter
+    tag: latest
+    package_id: fs-45-specter
+    enabled: false
+    description: Imported from GitHub (sal063/FS-45-Specter)
+  kr-33-agni:
+    name: "KR-33 Agni"
+    source: github_release
+    repo: phoenix15099/KR-33
+    tag: latest
+    package_id: 1509-pala-fighter1
+    enabled: false
+    description: Imported from GitHub (phoenix15099/KR-33)

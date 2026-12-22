@@ -1,1 +1,60 @@
-mods: {}
+version: 1
+generated_at: "2026-12-22T00:50:54Z"
+machine: linux-box
+mods:
+    aryx-f-99-shrike:
+        source: github_release
+        download_path: mods/vendor/aryx-f-99-shrike
+        repo: Aryx3D/Aryx-s-F-99-Shrike
+        resolved_tag: 1.1.7
+        published_at: "2026-12-21T21:59:16Z"
+        asset_name: Aryx_F99_Shrike_1.1.7.dll
+    aryx-fs-41-eclipse:
+        source: github_release
+        download_path: mods/vendor/aryx-fs-41-eclipse
+        repo: Aryx3D/Aryx-s-FS-41-Eclipse
+        resolved_tag: 1.2.4
+        published_at: "2026-12-18T23:58:02Z"
+        asset_name: Aryx_FS-41.Eclipse_1.2.4.dll
+    blueprinter:
+        source: github_release
+        download_path: mods/vendor/blueprinter
+        repo: nikkorap/NOBlueprinter-Releases
+        resolved_tag: 2.2.1
+        published_at: "2026-12-19T10:12:40Z"
+        asset_name: Blueprinter_2.2.1.dll
+    fs-3-ternion:
+        source: github_release
+        download_path: mods/vendor/fs-3-ternion
+        repo: Primeva2082/ternion
+        resolved_tag: 1.1.1
+        published_at: "2026-12-20T06:35:50Z"
+        asset_name: FS-3.Ternion_1.1.1.nobp
+    fs-45-specter:
+        source: github_release
+        download_path: mods/vendor/fs-45-specter
+        repo: sal063/FS-45-Specter
+        resolved_tag: V0.2.10
+        published_at: "2026-09-28T13:58:33Z"
+        asset_name: FS-45.Specter_0.2.10.nobp
+    kr-33-agni:
+        source: github_release
+        download_path: mods/vendor/kr-33-agni
+        repo: phoenix15099/KR-33
+        resolved_tag: V1.0.2
+        published_at: "2026-11-18T11:14:53Z"
+        asset_name: 1509_PalaFighter1_1.0.2.nobp
+    laser-rocket-fix:
+        source: github_release
+        download_path: mods/vendor/laser-rocket-fix
+        repo: downloadpizza/LaserRocketFix
+        resolved_tag: v1.0.0
+        published_at: "2025-12-24T23:31:52Z"
+        asset_name: LaserRocketFix.dll
+    xfs-21-helios:
+        source: github_release
+        download_path: mods/vendor/xfs-21-helios
+        repo: sal063/XFS-21-Helios
+        resolved_tag: V0.1.7
+        published_at: "2026-09-29T15:17:01Z"
+        asset_name: XFS-21.Helios_0.1.7.nobp

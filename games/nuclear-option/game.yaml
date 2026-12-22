@@ -4,6 +4,7 @@ aliases:
   - nuclearoption
   - no
 driver: generic
+allow_steam_deck: false
 
 framework:
   type: bepinex5
@@ -17,6 +18,3 @@ paths:
   laptop:
     game_dir: ~/.local/share/Steam/steamapps/common/Nuclear Option
     mods_dir: ~/.local/share/Steam/steamapps/common/Nuclear Option/BepInEx/plugins
-  steam-deck:
-    game_dir: /run/media/steam-drive/steamapps/common/Nuclear Option
-    mods_dir: /run/media/steam-drive/steamapps/common/Nuclear Option/BepInEx/plugins

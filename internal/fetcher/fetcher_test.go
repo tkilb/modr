@@ -90,3 +90,68 @@ func TestValidateCache(t *testing.T) {
 		})
 	}
 }
+
+func TestSelectGitHubReleaseAssets(t *testing.T) {
+	tests := []struct {
+		name      string
+		assets    []GitHubReleaseAsset
+		pattern   string
+		wantNames []string
+	}{
+		{
+			name: "prefers zip archive by default",
+			assets: []GitHubReleaseAsset{
+				{Name: "Mod.dll", BrowserDownloadURL: "https://example.com/Mod.dll"},
+				{Name: "Mod_v1.0.zip", BrowserDownloadURL: "https://example.com/Mod_v1.0.zip"},
+			},
+			wantNames: []string{"Mod_v1.0.zip"},
+		},
+		{
+			name: "falls back to direct dll asset when no zip exists",
+			assets: []GitHubReleaseAsset{
+				{Name: "Blueprinter_2.2.1.dll", BrowserDownloadURL: "https://example.com/Blueprinter_2.2.1.dll"},
+				{Name: "Blueprinter_2.2.1.pdb", BrowserDownloadURL: "https://example.com/Blueprinter_2.2.1.pdb"},
+			},
+			wantNames: []string{"Blueprinter_2.2.1.dll"},
+		},
+		{
+			name: "selects multiple direct mod assets (dll and nobp)",
+			assets: []GitHubReleaseAsset{
+				{Name: "Aircraft.dll", BrowserDownloadURL: "https://example.com/Aircraft.dll"},
+				{Name: "Aircraft.nobp", BrowserDownloadURL: "https://example.com/Aircraft.nobp"},
+			},
+			wantNames: []string{"Aircraft.dll", "Aircraft.nobp"},
+		},
+		{
+			name: "matches explicit pattern substring",
+			assets: []GitHubReleaseAsset{
+				{Name: "ConfigMgr_BepInEx6.zip", BrowserDownloadURL: "https://example.com/6.zip"},
+				{Name: "ConfigMgr_BepInEx5.zip", BrowserDownloadURL: "https://example.com/5.zip"},
+			},
+			pattern:   "BepInEx5",
+			wantNames: []string{"ConfigMgr_BepInEx5.zip"},
+		},
+		{
+			name: "returns empty when explicit pattern does not match",
+			assets: []GitHubReleaseAsset{
+				{Name: "Blueprinter_2.2.1.dll", BrowserDownloadURL: "https://example.com/Blueprinter_2.2.1.dll"},
+			},
+			pattern:   "NonExistent",
+			wantNames: nil,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := SelectGitHubReleaseAssets(tt.assets, tt.pattern)
+			if len(got) != len(tt.wantNames) {
+				t.Fatalf("SelectGitHubReleaseAssets() len = %d, want %d (%+v)", len(got), len(tt.wantNames), got)
+			}
+			for i, want := range tt.wantNames {
+				if got[i].Name != want {
+					t.Errorf("SelectGitHubReleaseAssets()[%d].Name = %q, want %q", i, got[i].Name, want)
+				}
+			}
+		})
+	}
+}

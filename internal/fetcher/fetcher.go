@@ -239,7 +239,57 @@ func FetchSteamWorkshop(env *config.Environment, modID, workshopID, destDir stri
 	return nil
 }
 
-// FetchGitHubRelease downloads and extracts a GitHub release asset zip.
+// GitHubReleaseAsset represents a downloadable release asset returned by the GitHub Releases API.
+type GitHubReleaseAsset struct {
+	Name               string `json:"name"`
+	BrowserDownloadURL string `json:"browser_download_url"`
+}
+
+// isDirectModAsset reports whether a non-archive release asset filename is a directly deployable mod artifact.
+func isDirectModAsset(name string) bool {
+	lower := strings.ToLower(name)
+	for _, ext := range []string{".dll", ".nobp", ".pak"} {
+		if strings.HasSuffix(lower, ext) {
+			return true
+		}
+	}
+	return false
+}
+
+// SelectGitHubReleaseAssets chooses the release asset(s) to download from a GitHub release.
+// If assetPattern is provided, it prefers an exact filename match before falling back to substring match.
+// Otherwise, it prefers a .zip archive, falling back to direct binary mod assets (.dll, .nobp, .pak).
+func SelectGitHubReleaseAssets(assets []GitHubReleaseAsset, assetPattern string) []GitHubReleaseAsset {
+	if assetPattern != "" {
+		for _, asset := range assets {
+			if asset.Name == assetPattern {
+				return []GitHubReleaseAsset{asset}
+			}
+		}
+		for _, asset := range assets {
+			if strings.Contains(asset.Name, assetPattern) {
+				return []GitHubReleaseAsset{asset}
+			}
+		}
+		return nil
+	}
+
+	for _, asset := range assets {
+		if strings.HasSuffix(strings.ToLower(asset.Name), ".zip") {
+			return []GitHubReleaseAsset{asset}
+		}
+	}
+
+	var direct []GitHubReleaseAsset
+	for _, asset := range assets {
+		if isDirectModAsset(asset.Name) {
+			direct = append(direct, asset)
+		}
+	}
+	return direct
+}
+
+// FetchGitHubRelease downloads and stages a GitHub release asset (.zip archive or direct mod binary such as .dll/.nobp).
 func FetchGitHubRelease(modID, repo, tag, assetName, destDir string, dryRun bool) error {
 	apiURL := fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", repo)
 	if tag != "" && tag != "latest" {
@@ -265,61 +315,117 @@ func FetchGitHubRelease(modID, repo, tag, assetName, destDir string, dryRun bool
 	}
 
 	var releaseData struct {
-		TagName string `json:"tag_name"`
-		Assets  []struct {
-			Name               string `json:"name"`
-			BrowserDownloadURL string `json:"browser_download_url"`
-		} `json:"assets"`
-		ZipballURL string `json:"zipball_url"`
+		TagName    string               `json:"tag_name"`
+		Assets     []GitHubReleaseAsset `json:"assets"`
+		ZipballURL string               `json:"zipball_url"`
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&releaseData); err != nil {
 		return fmt.Errorf("failed to decode GitHub release json: %w", err)
 	}
 
-	downloadURL := ""
-	for _, asset := range releaseData.Assets {
-		if assetName != "" && (asset.Name == assetName || strings.Contains(asset.Name, assetName)) {
-			downloadURL = asset.BrowserDownloadURL
-			break
-		}
-		if assetName == "" && strings.HasSuffix(asset.Name, ".zip") {
-			downloadURL = asset.BrowserDownloadURL
-			break
-		}
+	type downloadTarget struct {
+		name  string
+		url   string
+		isZip bool
 	}
-	if downloadURL == "" {
-		downloadURL = releaseData.ZipballURL
+
+	var targets []downloadTarget
+	selected := SelectGitHubReleaseAssets(releaseData.Assets, assetName)
+	if len(selected) > 0 {
+		for _, a := range selected {
+			targets = append(targets, downloadTarget{
+				name:  a.Name,
+				url:   a.BrowserDownloadURL,
+				isZip: strings.HasSuffix(strings.ToLower(a.Name), ".zip"),
+			})
+		}
+	} else if assetName != "" {
+		return fmt.Errorf("no release asset matching %q found for GitHub release %s (%s)", assetName, repo, releaseData.TagName)
+	} else if releaseData.ZipballURL != "" {
+		targets = append(targets, downloadTarget{
+			name:  fmt.Sprintf("%s-%s.zip", strings.ReplaceAll(repo, "/", "-"), releaseData.TagName),
+			url:   releaseData.ZipballURL,
+			isZip: true,
+		})
 	}
-	if downloadURL == "" {
+
+	if len(targets) == 0 {
 		return fmt.Errorf("no download asset found for GitHub release %s", repo)
 	}
 
 	if dryRun {
-		fmt.Printf("  [DRY-RUN] Would download %s into %s\n", downloadURL, destDir)
+		for _, t := range targets {
+			fmt.Printf("  [DRY-RUN] Would download %s into %s\n", t.url, destDir)
+		}
 		return nil
 	}
 
-	fmt.Printf("  ==> Downloading GitHub release asset from %s...\n", downloadURL)
-	tempFile, err := os.CreateTemp("", "rimmod-gh-*.zip")
+	stageDir, err := os.MkdirTemp("", "rimmod-gh-stage-*")
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to create staging directory: %w", err)
 	}
-	defer func() {
+	defer func() { _ = os.RemoveAll(stageDir) }()
+
+	dlClient := &http.Client{Timeout: 5 * time.Minute}
+	unpackedZip := false
+
+	for _, t := range targets {
+		fmt.Printf("  ==> Downloading GitHub release asset from %s...\n", t.url)
+		tempFile, err := os.CreateTemp("", "rimmod-gh-asset-*")
+		if err != nil {
+			return err
+		}
+
+		dlReq, err := http.NewRequest("GET", t.url, nil)
+		if err != nil {
+			_ = tempFile.Close()
+			_ = os.Remove(tempFile.Name())
+			return err
+		}
+		dlReq.Header.Set("User-Agent", "RimWorldMonorepo/1.0")
+
+		dlResp, err := dlClient.Do(dlReq)
+		if err != nil {
+			_ = tempFile.Close()
+			_ = os.Remove(tempFile.Name())
+			return fmt.Errorf("failed to download release asset %s: %w", t.name, err)
+		}
+
+		if dlResp.StatusCode != http.StatusOK {
+			_ = dlResp.Body.Close()
+			_ = tempFile.Close()
+			_ = os.Remove(tempFile.Name())
+			return fmt.Errorf("download returned HTTP %d for release asset %s", dlResp.StatusCode, t.name)
+		}
+
+		_, copyErr := io.Copy(tempFile, dlResp.Body)
+		_ = dlResp.Body.Close()
 		_ = tempFile.Close()
+		if copyErr != nil {
+			_ = os.Remove(tempFile.Name())
+			return fmt.Errorf("failed to write release asset %s: %w", t.name, copyErr)
+		}
+
+		if t.isZip {
+			if err := UnzipToDir(tempFile.Name(), stageDir); err != nil {
+				_ = os.Remove(tempFile.Name())
+				return err
+			}
+			unpackedZip = true
+		} else {
+			destFile := filepath.Join(stageDir, filepath.Base(t.name))
+			if err := copyFile(tempFile.Name(), destFile, 0644); err != nil {
+				_ = os.Remove(tempFile.Name())
+				return fmt.Errorf("failed to stage release asset %s: %w", t.name, err)
+			}
+		}
 		_ = os.Remove(tempFile.Name())
-	}()
-
-	dlResp, err := http.Get(downloadURL)
-	if err != nil {
-		return fmt.Errorf("failed to download release asset: %w", err)
 	}
-	defer dlResp.Body.Close()
 
-	if _, err := io.Copy(tempFile, dlResp.Body); err != nil {
-		return fmt.Errorf("failed to write zip file: %w", err)
+	if unpackedZip {
+		NormalizePluginDirs(stageDir)
 	}
-	_ = tempFile.Close()
 
 	if err := os.RemoveAll(destDir); err != nil {
 		return err
@@ -328,11 +434,7 @@ func FetchGitHubRelease(modID, repo, tag, assetName, destDir string, dryRun bool
 		return err
 	}
 
-	if err := UnzipToDir(tempFile.Name(), destDir); err != nil {
-		return err
-	}
-	NormalizePluginDirs(destDir)
-	return nil
+	return CopyDir(stageDir, destDir)
 }
 
 // FetchGitRepo clones or pulls a git repository.

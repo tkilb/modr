@@ -100,28 +100,21 @@ func CheckGitHubReleaseDetails(repo, tag, assetPattern string) (string, string, 
 	}
 
 	var rel struct {
-		TagName     string `json:"tag_name"`
-		PublishedAt string `json:"published_at"`
-		Assets      []struct {
-			Name string `json:"name"`
-		} `json:"assets"`
+		TagName     string                       `json:"tag_name"`
+		PublishedAt string                       `json:"published_at"`
+		Assets      []fetcher.GitHubReleaseAsset `json:"assets"`
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
 		return "", "", "", err
 	}
 
-	assetName := ""
-	for _, a := range rel.Assets {
-		if assetPattern != "" && (a.Name == assetPattern || strings.Contains(a.Name, assetPattern)) {
-			assetName = a.Name
-			break
-		}
-		if assetPattern == "" && strings.HasSuffix(a.Name, ".zip") {
-			assetName = a.Name
-			break
-		}
+	selected := fetcher.SelectGitHubReleaseAssets(rel.Assets, assetPattern)
+	var names []string
+	for _, a := range selected {
+		names = append(names, a.Name)
 	}
+	assetName := strings.Join(names, ", ")
 
 	return rel.TagName, rel.PublishedAt, assetName, nil
 }
@@ -174,7 +167,7 @@ func runUpdatePaths(env *config.Environment, manifestPath, lockPath, vendorDir, 
 		if targetMod != "" && modID != targetMod {
 			continue
 		}
-		if !entry.IsEnabled() {
+		if !entry.IsEnabled() && targetMod == "" {
 			continue
 		}
 		if entry.IsCustom() || entry.IsForked() {

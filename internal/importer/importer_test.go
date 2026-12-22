@@ -263,3 +263,45 @@ mods:
 		t.Errorf("expected packageID cass.LaunchSitesExpire, got %s", mod.PackageID)
 	}
 }
+
+func TestDeriveGenericModName(t *testing.T) {
+	tests := []struct {
+		name     string
+		dllFiles []string
+		src      *SourceInfo
+		want     string
+	}{
+		{
+			name:     "strips trailing semver from single dll",
+			dllFiles: []string{"Blueprinter_2.2.1.dll"},
+			src:      &SourceInfo{SourceType: "github_release", Repo: "nikkorap/NOBlueprinter-Releases"},
+			want:     "Blueprinter",
+		},
+		{
+			name:     "preserves aircraft model numbers while stripping trailing semver",
+			dllFiles: []string{"Aryx_FS-41.Eclipse_1.2.4.dll"},
+			src:      &SourceInfo{SourceType: "github_release", Repo: "Aryx3D/Aryx-s-FS-41-Eclipse"},
+			want:     "Aryx_FS-41.Eclipse",
+		},
+		{
+			name:     "falls back to repo name when multiple dlls exist",
+			dllFiles: []string{"Core.dll", "Helper.dll"},
+			src:      &SourceInfo{SourceType: "github_release", Repo: "owner/MyModPack"},
+			want:     "MyModPack",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, f := range tt.dllFiles {
+				if err := os.WriteFile(filepath.Join(dir, f), []byte("stub"), 0644); err != nil {
+					t.Fatalf("failed creating stub dll: %v", err)
+				}
+			}
+			if got := deriveGenericModName(tt.src, dir); got != tt.want {
+				t.Errorf("deriveGenericModName() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
