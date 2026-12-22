@@ -145,7 +145,7 @@ func newImportCmd(env *config.Environment) *cobra.Command {
 			// Step 5: Optional Apply
 			if applyAfter {
 				fmt.Printf("\n%s==> Step 5: Applying changes...%s\n", colorBold, colorReset)
-				if err := runApply(env, dryRun); err != nil {
+				if err := runApply(env, dryRun, false); err != nil {
 					return fmt.Errorf("apply failed after import: %w", err)
 				}
 			} else {

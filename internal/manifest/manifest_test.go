@@ -3,6 +3,7 @@ package manifest
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -110,5 +111,27 @@ func TestLockfileRoundTrip(t *testing.T) {
 	}
 	if loaded.Mods["harmony"].WorkshopID != "2009463077" {
 		t.Errorf("expected workshop ID 2009463077, got %s", loaded.Mods["harmony"].WorkshopID)
+	}
+}
+
+func TestDisableMultiplayerUnsafe(t *testing.T) {
+	yes, no := true, false
+	mf := &Manifest{Mods: map[string]ModEntry{
+		"safe":       {MultiplayerSafe: &yes},
+		"unsafe":     {MultiplayerSafe: &no},
+		"unverified": {},
+		"off":        {Enabled: &no, MultiplayerSafe: &yes},
+	}}
+
+	got := strings.Join(mf.DisableMultiplayerUnsafe([]string{"safe", "local"}), ",")
+	if want := "local,unsafe,unverified"; got != want {
+		t.Errorf("excluded = %q, want %q", got, want)
+	}
+
+	for id, want := range map[string]bool{"safe": true, "unsafe": false, "unverified": false, "off": false, "local": false} {
+		entry := mf.Mods[id]
+		if entry.IsEnabled() != want {
+			t.Errorf("%s enabled = %v, want %v", id, !want, want)
+		}
 	}
 }

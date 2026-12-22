@@ -491,10 +491,20 @@ func AddModToManifestNode(root *yaml.Node, slug string, entry manifest.ModEntry)
 		addScalar("description", entry.Description)
 	}
 
+	if entry.MultiplayerSafe != nil {
+		addBool("multiplayer_safe", *entry.MultiplayerSafe)
+	}
+
 	// Check if slug already exists in modsNode
 	for i := 0; i < len(modsNode.Content); i += 2 {
 		if modsNode.Content[i].Value == slug {
-			// Update existing value node
+			// Update existing value node, keeping the hand-set multiplayer_safe flag
+			old := modsNode.Content[i+1]
+			for j := 0; entry.MultiplayerSafe == nil && j+1 < len(old.Content); j += 2 {
+				if old.Content[j].Value == "multiplayer_safe" {
+					newModMap.Content = append(newModMap.Content, old.Content[j], old.Content[j+1])
+				}
+			}
 			modsNode.Content[i+1] = newModMap
 			return nil
 		}

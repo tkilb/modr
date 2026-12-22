@@ -57,6 +57,23 @@ Forked mods are tracked directly in monorepo git history, compiled with `rimmod 
 
 ---
 
+### Multiplayer Safety (`multiplayer_safe`)
+Set `multiplayer_safe` on any mod entry to record whether you can use it while playing with people who do not have it:
+```yaml
+mods:
+  example_mod:
+    multiplayer_safe: true # or false; omit if not verified
+```
+`modr status` shows `yes`, `no`, or `?` (unset) per mod, and lists the enabled mods that are not multiplayer safe or unverified. A plain `modr apply` ignores the flag and links every enabled mod. To deploy only mods marked `multiplayer_safe: true`:
+```bash
+modr apply --mp-safe -n   # preview
+modr apply --mp-safe
+modr apply                # restore the full set
+```
+`--mp-safe` also leaves out unverified mods, and does not edit `mods.yaml`. It works only for games using the `generic` driver.
+
+---
+
 ## 2. Importing Mods via URL (`rimmod import`)
 
 You can import mods directly from URLs without manually crafting YAML entries. Supported sources include Steam Workshop URLs (or raw Workshop IDs), GitHub releases, and Git repositories:

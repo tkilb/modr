@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"os"
+	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -83,6 +84,9 @@ type ModEntry struct {
 	UpstreamRepo   string   `yaml:"upstream_repo,omitempty"`
 	UpstreamBranch string   `yaml:"upstream_branch,omitempty"`
 	UpstreamCommit string   `yaml:"upstream_commit,omitempty"`
+	// MultiplayerSafe marks mods that are safe in multiplayer with players who
+	// do not have them. Nil means not yet verified.
+	MultiplayerSafe *bool `yaml:"multiplayer_safe,omitempty"`
 }
 
 // IsEnabled returns true if Enabled is nil or true.
@@ -101,6 +105,34 @@ func (m *ModEntry) IsCustom() bool {
 // IsForked returns true if the mod is a forked third-party mod in mods/forked/.
 func (m *ModEntry) IsForked() bool {
 	return m.Source == "fork" || m.Source == "forked"
+}
+
+// DisableMultiplayerUnsafe disables, in memory only, every mod not marked
+// multiplayer_safe: true. localIDs names mods found on disk (custom or forked)
+// that may have no manifest entry. It returns the sorted IDs of the mods that
+// were enabled and are now excluded.
+func (m *Manifest) DisableMultiplayerUnsafe(localIDs []string) []string {
+	if m.Mods == nil {
+		m.Mods = make(map[string]ModEntry)
+	}
+	for _, id := range localIDs {
+		if _, ok := m.Mods[id]; !ok {
+			m.Mods[id] = ModEntry{Source: "custom"}
+		}
+	}
+
+	var excluded []string
+	for id, entry := range m.Mods {
+		if !entry.IsEnabled() || (entry.MultiplayerSafe != nil && *entry.MultiplayerSafe) {
+			continue
+		}
+		disabled := false
+		entry.Enabled = &disabled
+		m.Mods[id] = entry
+		excluded = append(excluded, id)
+	}
+	sort.Strings(excluded)
+	return excluded
 }
 
 // LoadManifest reads and unmarshals the manifest at the given path.

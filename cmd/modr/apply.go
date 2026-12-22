@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -23,7 +24,7 @@ const (
 )
 
 func newApplyCmd(env *config.Environment) *cobra.Command {
-	var dryRun bool
+	var dryRun, mpSafe bool
 
 	cmd := &cobra.Command{
 		Use:   "apply",
@@ -33,18 +34,24 @@ func newApplyCmd(env *config.Environment) *cobra.Command {
   2. Deploys symlinks into the game's mod directory
   3. Executes game-specific driver configuration (e.g. topological load order for RimWorld)`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runApply(env, dryRun)
+			return runApply(env, dryRun, mpSafe)
 		},
 	}
 
 	cmd.Flags().BoolVarP(&dryRun, "dry-run", "n", false, "Preview actions without modifying files")
+	cmd.Flags().BoolVar(&mpSafe, "mp-safe", false, "Link only mods marked multiplayer_safe: true (generic driver games)")
 	return cmd
 }
 
-func runApply(env *config.Environment, dryRun bool) error {
+func runApply(env *config.Environment, dryRun, mpSafe bool) error {
 	ws, driver, err := resolveTargetWorkspace(env)
 	if err != nil {
 		return err
+	}
+
+	// Other drivers deploy mods their own way and are not covered by the filter
+	if mpSafe && driver.Name() != "generic" {
+		return fmt.Errorf("--mp-safe is not supported for the %s driver", driver.Name())
 	}
 
 	paths, err := driver.ResolvePaths(env, ws)
@@ -67,6 +74,24 @@ func runApply(env *config.Environment, dryRun bool) error {
 	mf, err := ws.LoadManifest()
 	if err != nil {
 		return fmt.Errorf("failed to read manifest %s: %w", ws.ManifestPath, err)
+	}
+
+	if mpSafe {
+		var localIDs []string
+		for _, dir := range []string{ws.CustomDir, ws.ForkedDir} {
+			entries, err := os.ReadDir(dir)
+			if err != nil && !os.IsNotExist(err) {
+				return fmt.Errorf("failed to read %s: %w", dir, err)
+			}
+			for _, e := range entries {
+				if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+					localIDs = append(localIDs, e.Name())
+				}
+			}
+		}
+		if excluded := mf.DisableMultiplayerUnsafe(localIDs); len(excluded) > 0 {
+			fmt.Printf("%sExcluded by --mp-safe:%s %s\n\n", colorYellow, colorReset, strings.Join(excluded, ", "))
+		}
 	}
 
 	// Pre-apply hook

@@ -37,6 +37,18 @@ func capitalize(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
+// multiplayerLabel renders the tri-state multiplayer_safe flag for status tables.
+func multiplayerLabel(v *bool) (string, string) {
+	switch {
+	case v == nil:
+		return "?", colorYellow
+	case *v:
+		return "yes", colorGreen
+	default:
+		return "no", colorRed
+	}
+}
+
 func newStatusCmd(env *config.Environment) *cobra.Command {
 	var checkDeck bool
 
@@ -98,21 +110,34 @@ func newStatusCmd(env *config.Environment) *cobra.Command {
 
 			// 1. Manifest 3rd-party mods table
 			fmt.Printf("\n%sDeclared Community Mods (%s):%s\n", colorBold, ws.ManifestPath, colorReset)
-			fmt.Printf("%s %s %s %s %s %s\n",
+			fmt.Printf("%s %s %s %s %s %s %s\n",
 				pad("MOD ID", 28),
 				pad("ENABLED", 8),
+				pad("MP SAFE", 8),
 				pad("SOURCE", 16),
 				pad("DOWNLOADED", 12),
 				pad("VERSION/TAG", 16),
 				pad("LINK STATUS", 15),
 			)
-			fmt.Println(strings.Repeat("-", 101))
+			fmt.Println(strings.Repeat("-", 110))
 
 			var modIDs []string
 			for id := range mf.Mods {
 				modIDs = append(modIDs, id)
 			}
 			sort.Strings(modIDs)
+
+			// Enabled mods that block or may block multiplayer
+			var notMPSafe, unverified []string
+			trackMultiplayer := func(id string, enabled bool, v *bool) {
+				switch {
+				case !enabled:
+				case v == nil:
+					unverified = append(unverified, id)
+				case !*v:
+					notMPSafe = append(notMPSafe, id)
+				}
+			}
 
 			enabledCount := 0
 			downloadedCount := 0
@@ -187,9 +212,13 @@ func newStatusCmd(env *config.Environment) *cobra.Command {
 					enColor = colorGreen
 				}
 
-				fmt.Printf("%s %s %s %s %s %s\n",
+				mpText, mpColor := multiplayerLabel(m.MultiplayerSafe)
+				trackMultiplayer(id, enabled, m.MultiplayerSafe)
+
+				fmt.Printf("%s %s %s %s %s %s %s\n",
 					pad(id, 28),
 					colorPad(enText, 8, enColor),
+					colorPad(mpText, 8, mpColor),
 					pad(source, 16),
 					colorPad(dlText, 12, dlColor),
 					colorPad(versionInfo, 16, vColor),
@@ -220,13 +249,14 @@ func newStatusCmd(env *config.Environment) *cobra.Command {
 
 			// 3. Custom Authored Mods
 			fmt.Printf("\n%sCustom Authoring Mods (%s):%s\n", colorBold, ws.CustomDir, colorReset)
-			fmt.Printf("%s %s %s %s\n",
+			fmt.Printf("%s %s %s %s %s\n",
 				pad("MOD ID", 24),
 				pad("ENABLED", 8),
+				pad("MP SAFE", 8),
 				pad("WORKSPACE", 16),
 				pad("LINK STATUS", 15),
 			)
-			fmt.Println(strings.Repeat("-", 69))
+			fmt.Println(strings.Repeat("-", 78))
 
 			customModsMap := make(map[string]bool)
 			var customMods []string
@@ -253,15 +283,19 @@ func newStatusCmd(env *config.Environment) *cobra.Command {
 					enColor = colorGreen
 				}
 
+				mpText, mpColor := multiplayerLabel(mf.Mods[cID].MultiplayerSafe)
+				trackMultiplayer(cID, enabled, mf.Mods[cID].MultiplayerSafe)
+
 				linkPath := filepath.Join(paths.ModsDir, cID)
 				linkText, linkColor := checkModLinkStatus(paths.ModsDir, linkPath, cPath)
 				if linkText == "Linked" {
 					linkedCount++
 				}
 
-				fmt.Printf("%s %s %s %s\n",
+				fmt.Printf("%s %s %s %s %s\n",
 					pad(cID, 24),
 					colorPad(enText, 8, enColor),
+					colorPad(mpText, 8, mpColor),
 					pad("local (custom)", 16),
 					colorPad(linkText, 15, linkColor),
 				)
@@ -269,14 +303,15 @@ func newStatusCmd(env *config.Environment) *cobra.Command {
 
 			// 4. Forked Community Mods
 			fmt.Printf("\n%sForked Community Mods (%s):%s\n", colorBold, ws.ForkedDir, colorReset)
-			fmt.Printf("%s %s %s %s %s\n",
+			fmt.Printf("%s %s %s %s %s %s\n",
 				pad("MOD ID", 24),
 				pad("ENABLED", 8),
+				pad("MP SAFE", 8),
 				pad("UPSTREAM", 28),
 				pad("COMMIT/REF", 16),
 				pad("LINK STATUS", 15),
 			)
-			fmt.Println(strings.Repeat("-", 97))
+			fmt.Println(strings.Repeat("-", 106))
 
 			forkedModsMap := make(map[string]bool)
 			var forkedMods []string
@@ -316,15 +351,19 @@ func newStatusCmd(env *config.Environment) *cobra.Command {
 					enColor = colorGreen
 				}
 
+				mpText, mpColor := multiplayerLabel(mf.Mods[fID].MultiplayerSafe)
+				trackMultiplayer(fID, enabled, mf.Mods[fID].MultiplayerSafe)
+
 				linkPath := filepath.Join(paths.ModsDir, fID)
 				linkText, linkColor := checkModLinkStatus(paths.ModsDir, linkPath, fPath)
 				if linkText == "Linked" {
 					linkedCount++
 				}
 
-				fmt.Printf("%s %s %s %s %s\n",
+				fmt.Printf("%s %s %s %s %s %s\n",
 					pad(fID, 24),
 					colorPad(enText, 8, enColor),
+					colorPad(mpText, 8, mpColor),
 					pad(upstream, 28),
 					pad(commit, 16),
 					colorPad(linkText, 15, linkColor),
@@ -334,6 +373,13 @@ func newStatusCmd(env *config.Environment) *cobra.Command {
 			// 5. Summary / Deck
 			fmt.Printf("\n%sSummary:%s %d declared (%d enabled), %d cached, %d custom, %d forked, %d active links\n",
 				colorBold, colorReset, len(mf.Mods), enabledCount, downloadedCount, len(customMods), len(forkedMods), linkedCount)
+
+			if len(notMPSafe) > 0 {
+				fmt.Printf("%sNot multiplayer safe (enabled):%s %s\n", colorRed, colorReset, strings.Join(notMPSafe, ", "))
+			}
+			if len(unverified) > 0 {
+				fmt.Printf("%sUnverified for multiplayer (enabled):%s %s\n", colorYellow, colorReset, strings.Join(unverified, ", "))
+			}
 
 			if checkDeck {
 				fmt.Printf("\n%sSteam Deck Reachability (%s):%s\n", colorBold, env.DeckHost, colorReset)

@@ -42,7 +42,7 @@ func newDevCmd(env *config.Environment) *cobra.Command {
 
 			if !skipApply && !buildDryRun {
 				fmt.Printf("\n%s==> Automatically reconciling local installation...%s\n", colorBold, colorReset)
-				return runApply(env, false)
+				return runApply(env, false, false)
 			}
 
 			return nil
