@@ -28,7 +28,8 @@ mods:
     repo: nikkorap/NOBlueprinter-Releases
     tag: latest
     package_id: blueprinter
-    enabled: false
+    multiplayer_safe: false
+    enabled: true
     description: Imported from GitHub (nikkorap/NOBlueprinter-Releases)
   aryx-fs-41-eclipse:
     name: "Aryx FS-41 Eclipse"
@@ -52,7 +53,8 @@ mods:
     repo: Primeva2082/ternion
     tag: latest
     package_id: fs-3-ternion
-    enabled: false
+    multiplayer_safe: false
+    enabled: true
     description: Imported from GitHub (Primeva2082/ternion)
   aryx-f-99-shrike:
     name: "Aryx F-99 Shrike"
@@ -60,7 +62,8 @@ mods:
     repo: Aryx3D/Aryx-s-F-99-Shrike
     tag: latest
     package_id: aryx-f99-shrike
-    enabled: false
+    multiplayer_safe: false
+    enabled: true
     description: Imported from GitHub (Aryx3D/Aryx-s-F-99-Shrike)
   xfs-21-helios:
     name: "XFS-21 Helios"
@@ -68,6 +71,7 @@ mods:
     repo: sal063/XFS-21-Helios
     tag: latest
     package_id: xfs-21-helios
+    multiplayer_safe: false
     enabled: false
     description: Imported from GitHub (sal063/XFS-21-Helios)
   fs-45-specter:
@@ -76,6 +80,7 @@ mods:
     repo: sal063/FS-45-Specter
     tag: latest
     package_id: fs-45-specter
+    multiplayer_safe: false
     enabled: false
     description: Imported from GitHub (sal063/FS-45-Specter)
   kr-33-agni:
@@ -84,5 +89,6 @@ mods:
     repo: phoenix15099/KR-33
     tag: latest
     package_id: 1509-pala-fighter1
+    multiplayer_safe: false
     enabled: false
     description: Imported from GitHub (phoenix15099/KR-33)
