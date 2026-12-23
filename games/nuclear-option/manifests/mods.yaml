@@ -11,6 +11,7 @@ mods:
     source: archive
     url: /home/tylerkilburn/Downloads/Tortitas-Loadout_Presets_UI_Overhaul-1.0.0.zip
     package_id: loadout-presets
+    multiplayer_safe: true
     enabled: true
     description: "Save/load named loadout presets per aircraft, weapon-type icons, cleaner UI theme, and flight-sim main menu (Tortitas 1.0.0)"
   noxmfd:
@@ -20,6 +21,7 @@ mods:
     upstream_branch: main
     upstream_commit: 1a4217ba
     package_id: noxmfd
+    multiplayer_safe: true
     enabled: true
     description: "Soft fork adding /dash combat dashboard, live Unit.RCS, and LoadoutPresets weapon category icons (built from ~/Git/NOXMFD soft-fork/dash)"
   blueprinter:
@@ -37,6 +39,7 @@ mods:
     repo: Aryx3D/Aryx-s-FS-41-Eclipse
     tag: latest
     package_id: aryx-fs-41-eclipse
+    multiplayer_safe: false
     enabled: false
     description: Imported from GitHub (Aryx3D/Aryx-s-FS-41-Eclipse)
   laser-rocket-fix:
@@ -45,6 +48,7 @@ mods:
     repo: downloadpizza/LaserRocketFix
     tag: latest
     package_id: laser-rocket-fix
+    multiplayer_safe: true
     enabled: true
     description: Imported from GitHub (downloadpizza/LaserRocketFix)
   fs-3-ternion:
@@ -92,3 +96,10 @@ mods:
     multiplayer_safe: false
     enabled: false
     description: Imported from GitHub (phoenix15099/KR-33)
+  menu-music-loop:
+    name: "Menu Music Loop"
+    source: custom
+    package_id: menu-music-loop
+    multiplayer_safe: true
+    enabled: true
+    description: "Loops the main menu music"
