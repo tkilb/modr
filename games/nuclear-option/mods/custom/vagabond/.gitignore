@@ -1,0 +1,9 @@
+stock/
+out/
+.venv/
+__pycache__/
+*.pkl
+*.blend
+*.blend1
+*.fbx
+*.log

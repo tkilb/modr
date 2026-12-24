@@ -103,3 +103,10 @@ mods:
     multiplayer_safe: true
     enabled: true
     description: "Loops the main menu music"
+  vagabond:
+    name: "Vagabond"
+    source: custom
+    package_id: vagabond
+    multiplayer_safe: false
+    enabled: false
+    description: "Private rank 4 VTOL aircraft mod, work in progress (Blender look model only, not in game yet; see mods/custom/vagabond/STATE.md)"
