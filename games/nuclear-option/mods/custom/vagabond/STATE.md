@@ -51,7 +51,7 @@ From the game come the lift fan blades (Vortex) and the landing gear (Vagrant).
 - Hit boxes, flight model and gear positions must match the new shape.
 
 ## Build
-`docs/renders/` holds the v32 renders, `docs/sheets/` the v30-v32 comparison sheets, `tools/scratch/` throwaway camera and debug scripts (paths need editing). `stock/` is not in git: it is exported from a game install.
+`docs/renders/` holds the v32 renders, `docs/sheets/` the v30-v32 comparison sheets, `tools/scratch/` throwaway camera and debug scripts (paths need editing). `stock/*.pkl` (exported game models) and `docs/vagabond.blend` (v32 snapshot) are in git at the owner's request, so a build needs no game install.
 Bump `VERSION` for each new design round; it is stamped on every image. `WIRE=1 ./build.sh` draws lines only.
 `./build.sh` (first run makes `.venv`, exports from the game into `stock/`, then renders into `out/`).
 
