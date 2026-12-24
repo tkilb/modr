@@ -240,6 +240,8 @@ grid("gun_muzzle", [[(1.22 + .032*math.cos(math.pi*i/8), y, mz + .032*math.sin(m
 # main wheel wells in the wing roots: one door each, hinged on its outboard edge, open while the gear is down
 well_doors = []
 WX0, WX1, WY0, WY1 = 1.22, 2.02, -5.68, -3.38
+TRIM0, TRIM1 = (WX0, -4.64), (1.533, -3.30)   # the door's front inboard corner is cut off along the intake fairing's edge
+def trim_x(y): return max(WX0, TRIM0[0] + (TRIM1[0]-TRIM0[0]) * (y-TRIM0[1]) / (TRIM1[1]-TRIM0[1]))
 for i, s_ in enumerate((1, -1)):
     x0, x1 = sorted((s_*WX0, s_*WX1))
     (pa, fa), (pb, fb) = chevron(s_*WX0, s_*WX1, WY0, .08), chevron(s_*WX0, s_*WX1, WY1, .08)
@@ -254,6 +256,9 @@ for i, s_ in enumerate((1, -1)):
     for k, yy in enumerate((-5.25, -4.55)):                     # roof ribs, clear of the folded wheel
         line = [ceil(Vector((s_*(WX0 + .03 + (WX1-WX0-.06)*j/8), yy, -9))) for j in range(9)]
         grid(f"fan_duct_bay_wellrib{s_}_{k}", [[(p.x, p.y-.015, p.z-.001), (p.x, p.y+.015, p.z-.001), (p.x, p.y+.015, p.z-.022), (p.x, p.y-.015, p.z-.022)] for p in line], WELL, sharp=25)
+    # only the door is trimmed: the well behind keeps its size for the folded wheel, its corner hidden by the fairing
+    slant = ((s_*TRIM0[0], TRIM0[1], 0), Vector((TRIM1[1]-TRIM0[1], -s_*(TRIM1[0]-TRIM0[0]), 0)).normalized())
+    cut([slant], lambda c: s_*c.x < trim_x(c.y), None, d)
     edge_ = [v.co for v in d.data.vertices if abs(v.co.x - s_*WX1) < 0.02]
     hinge = sum(edge_, Vector()) / len(edge_); hinge.y = 0
     for v in d.data.vertices: v.co.x = s_*(WX0+WX1)/2 + (v.co.x - s_*(WX0+WX1)/2)*0.97        # panel gap
@@ -342,6 +347,17 @@ for k in range(41):                                   # wheel doors against the 
         t = tree(d, d.matrix_world.copy())
         for n in GEAR:
             if t.overlap(tree(core[n], core[n].matrix_world.copy())): hits.setdefault((d.name, n), []).append(k*100//40)
+seats = ("body", "wing", "boom", "fan_duct_bay_well", "well_door")   # a shut door rests on these
+around = [(o.name, tree(o, o.matrix_world.copy())) for o in scene.collection.objects
+          if o.type == "MESH" and o.name not in GEAR and not o.name.startswith(("well_door", "store"))]
+for k in range(101):                                  # main wheel doors against the airframe as they close
+    pose(0, 0, 0.85 + 0.15*k/100); bpy.context.view_layer.update()
+    for d, _, _ in well_doors:
+        if "nose" in d.name: continue
+        t = tree(d, d.matrix_world.copy())
+        for name, b in around:
+            if k > 90 and name.startswith(seats): continue
+            if t.overlap(b): hits.setdefault((d.name, name), []).append(85 + k*15//100)
 pose(0, 0, 1); bpy.context.view_layer.update()
 for o in [o for o in scene.collection.objects if o.name.startswith("fan_duct_bay_well")]:
     for n in GEAR:
