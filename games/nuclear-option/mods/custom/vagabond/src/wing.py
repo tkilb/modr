@@ -14,7 +14,8 @@ u0 = 1.2
 us = sorted(set([round(u0 + i*(6.0-u0)/90, 3) for i in range(91)] + [2.1, 5.8]))
 def ramp(x, a, b): t = min(1.0, max(0.0, (x - a)/(b - a))); return t*t*(3 - 2*t)
 BULGE = 0.27                             # half depth of the wing root where the main gear folds
-def gear_room(u, y): return BULGE * (1 - ramp(u, 1.9, 2.6)) * ramp(y, -6.0, -5.55) * (1 - ramp(y, -3.6, -2.7))
+def flat(x, a, b): return min(1.0, max(0.0, (x - a)/(b - a)))     # straight ramp: a flat face, not a dome
+def gear_room(u, y): return BULGE * (1 - flat(u, 1.9, 3.3)) * flat(y, -6.0, -5.55) * (1 - flat(y, -3.6, -1.0))
 def mid_z(u, y): return -0.12 - 0.02*max(u-1.8, 0)
 wings = []
 for s in (1, -1):

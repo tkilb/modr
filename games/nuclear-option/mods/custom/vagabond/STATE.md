@@ -19,9 +19,11 @@ Changes of 2026-12-24 (these replace the Vortex swivel nozzle above):
 - Ifrit weapon bay layout: front, rear and two side bays.
 - Fuselage stretched 4.3 m behind the lift fan (about 18.5 m long) to fit the bays.
 
-## Where it stands (v23)
-Intakes: NO ledge, shelf or mini wing on top (owner has said this twice); v20 and v21 patched the separate duct (owner: gaps and awkward added parts; do it like the F-35). v22 rebuilds the intake as part of the body (owner: construction looks great). v23 tightens the mouth and runs the nose edge into the lip (not yet judged).
-Style direction (owner, 2026-12-24): a fine tune, not an overhaul. Modern stealth angles like the F-22, F-35 and KR-67, never F-117 facets; intakes in the Vagrant's sharp style. v16 did the body, nose and intakes (owner: perfect except the intakes). v17 gives the intakes the Vagrant's five-sided mouth and drops the top shelf, which the owner disliked (owner: mouth shape is right, but it looked detached). v18 fairs the ducts into the body; not yet judged. Still to restyle: wing root, booms, nozzles, door edges, fins.
+## Where it stands (v31)
+v31: wing root is a long flat blend (blister gone), nose gear has a well and two doors, hump creases are set by hand. Committed; next: gear well detail, fin and door edges, cannon port.
+Tail (owner: blended, tight, take notes from the KR-67, trapezoid nozzle flaps): body now widens into the rear deck (two engine humps, valley, pointed centre tail, shelves to the fin roots). v30 fixes what the owner agreed was wrong in v28: nozzle side walls, blunt tips, no hatched patch, booms folded into the walls, new hump hatches. Not yet judged; v24 onward is uncommitted.
+Intakes: NO ledge, shelf or mini wing on top (owner has said this twice); v20 and v21 patched the separate duct (owner: gaps and awkward added parts; do it like the F-35). v22 rebuilds the intake as part of the body (owner: construction looks great). v23 tightens the mouth and runs the nose edge into the lip (owner: happy; committed as 936dada). v24 shades body, intakes and doors flat, which removed the nose zigzag and the streaks; carry that into the game export (hard normals).
+Style direction (owner, 2026-12-24): a fine tune, not an overhaul. Modern stealth angles like the F-22, F-35 and KR-67, never F-117 facets; intakes in the Vagrant's sharp style. v16 did the body, nose and intakes (owner: perfect except the intakes). v17 gives the intakes the Vagrant's five-sided mouth and drops the top shelf, which the owner disliked (owner: mouth shape is right, but it looked detached). v18 fairs the ducts into the body; not yet judged. Still to restyle: door edges, fins.
 Payload (agreed 2026-12-24): the Ifrit's loadout table, slightly weaker. Rear bay missiles 2 (AGM-68: 1), outer pylons 1 per wing, 27 mm cannon with 540 rounds. Otherwise as the Ifrit; side bays IRM-S2 only.
 v14 shows it with the game's own rack meshes (13 missiles with Scythes). Line drawing only, not yet judged.
 Since the version the owner liked (in `docs/overview.jpg`): about 16.8 m long to the fin tips (tail trimmed 0.9 m in v12), slim tail booms, the Vagrant's gear
@@ -31,7 +33,7 @@ From the game come the lift fan blades (Vortex) and the landing gear (Vagrant).
 
 ### Open items
 0. Planned: make the V fins all-moving like the Ifrit's; then ailerons and flaps. Then an early untextured flight test.
-1. Gear: main wheel wells and doors added in v15 (not yet judged); nose gear still has neither. the fold motion is our own and untested in game. Copy the Vagrant's suspension values.
+1. Gear: main wheel wells and doors added in v15 (not yet judged); nose gear got both in v31. the fold motion is our own and untested in game. Copy the Vagrant's suspension values.
 2. Nozzles: no side walls, flaps are plain slabs.
 3. Weapon bays: stores are placed by hand; no racks or hardpoints; reuse of Ifrit bay parts untested.
 4. Jagged stair-step line along each side of the nose (cause not checked).

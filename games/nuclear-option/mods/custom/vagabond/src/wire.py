@@ -21,7 +21,8 @@ for view in ("top", "side"):
         if o.type != "MESH" or o.name.startswith(("fan_duct_bay", "fan_duct_throat", "liner")): continue
         if o.name in GEAR: _draw(o, view, "#1a7f37", 1.2)
         elif o.name.startswith(("missile", "store")): _draw(o, view, "#1c7ed6", 0.8)
-        elif o.name.startswith(("bay_door", "well_door")): _draw(o, view, "#d9480f", 1.4)
+        elif o.name.startswith("bay_door"): _draw(o, view, "#d9480f", 1.4)
+        elif o.name.startswith("well_door"): _draw(o, view, "#0c8599", 1.4)
         elif o.name.startswith(("fan_", "liftFan")): _draw(o, view, "#7048e8", 1.0)
         else: _draw(o, view, "#777", 0.8)
 pose(0, 0, 1); bpy.context.view_layer.update()
@@ -29,6 +30,6 @@ for view in ("top", "side"):
     for n in GEAR: _draw(core[n], view, "#c2185b", 1.2)
 svg.append(f'<line x1="0" x2="{W}" y1="{1230 - GROUND*K}" y2="{1230 - GROUND*K}" stroke="#000" stroke-dasharray="10 8"/>')
 for x, y, t, col in [(30, 40, "TOP (nose right)", "#000"), (30, 960, "SIDE", "#000"), (520, 40, "gear down", "#1a7f37"),
-                     (760, 40, "gear folded", "#c2185b"), (1000, 40, "weapon bay doors", "#d9480f"), (1240, 40, "lift fan", "#7048e8"), (1380, 40, "missiles", "#1c7ed6")]:
+                     (760, 40, "gear folded", "#c2185b"), (1000, 40, "weapon bay doors", "#d9480f"), (1240, 40, "lift fan", "#7048e8"), (1360, 40, "missiles", "#1c7ed6"), (1480, 40, "wheel doors", "#0c8599")]:
     svg.append(f'<text x="{x}" y="{y}" font-family="sans-serif" font-size="24" fill="{col}">{t}</text>')
 open(os.path.join(ROOT, "out", "wire.svg"), "w").write("".join(svg) + "</svg>")

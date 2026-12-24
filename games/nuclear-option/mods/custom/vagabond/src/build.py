@@ -21,14 +21,55 @@ exec(open(os.path.join(SRC, "front.py")).read())     # section(), canopy, cheek 
 F = [(7.95, .01, .01, .01, -.36), (7.2, .36, .22, .20, -.38), (6.1, .70, .46, .44, -.37), (5.0, .91, .62, .78, -.26),
      (4.0, 1.05, .62, 1.14, -.02), (3.0, 1.14, .78, 1.20, .00), (1.5, 1.28, 1.00, 1.04, -.19), (0.0, 1.34, .88, 1.00, -.16),
      (-1.8, 1.30, .78, .88, -.13), (-3.4, 1.20, .62, .85, -.12), (-4.45, 1.08, .40, .72, -.12)]
-body = grid("body", [facet(*k) for k in spline(F)], SKIN, caps=(True, True), sharp=25)
+# rear deck after the KR-67: aft of the wing root the body's own upper surface splits into two engine humps with a
+# valley between, then flat shelves out to the fin roots. One surface, so nothing overlaps.
+# Station: y, valley z, crest inner x, crest outer x, crest z, hump foot (x, z), outer edge (x, z).
+DECK = [(-1.2, .68, .25, .55, .62, .95, .35, 1.30, -.12), (-2.2, .54, .36, .76, .58, 1.10, .25, 1.36, .04),
+        (-3.0, .40, .34, .80, .52, 1.14, .18, 1.42, .11), (-3.8, .28, .32, .82, .42, 1.12, .17, 1.42, .11),
+        (-4.45, .21, .30, .84, .31, 1.08, .17, 1.40, .10), (-4.69, .19, .28, .86, .245, 1.06, .17, 1.36, .10)]
+def deck_at(y):
+    d = spline(DECK, 12)
+    for p, q in zip(d, d[1:]):
+        if q[0] <= y <= p[0]:
+            u = (p[0]-y)/(p[0]-q[0]) if p[0] != q[0] else 0
+            return [a + (b-a)*u for a, b in zip(p, q)]
+    return list(d[0] if y > d[0][0] else d[-1])
+def deck_upper(y):                                       # same point count as facet()'s upper half: right edge to left
+    _, zv, x2, x1, zc, xs, zs, xe, ze = deck_at(y)
+    half = [(xe, ze), (xs, zs), (x1, zc), (x2, zc)]
+    return _poly(half + [(0, zv)] + [(-x, z) for x, z in reversed(half)] + [(0, -.14)], [6]*8 + [1, 1])[:49]
+def aft_ring(k):
+    ring = facet(*k)
+    t = min(1.0, max(0.0, (-1.2 - k[0])/1.6)); t = t*t*(3 - 2*t)
+    if t: ring[:49] = [(a[0] + (b[0]-a[0])*t, a[1], a[2] + (b[1]-a[2])*t) for a, b in zip(ring[:49], deck_upper(k[0]))]
+    return ring
+body = grid("body", [aft_ring(k) for k in spline(F)], SKIN, caps=(True, True), sharp=25)
+def key(p): return tuple(round(c, 4) for c in p)
+creases = {key(aft_ring(k)[j]) for k in spline(F) for j in range(0, 49, 6)}
+for e in body.data.edges:
+    a, b = (body.data.vertices[i].co for i in e.vertices)
+    if max(a.y, b.y) < -1.3 and abs(a.y - b.y) > 1e-3: e.use_edge_sharp = key(a) in creases and key(b) in creases
+def tail_ring(y):                                        # a thin lip over the nozzles: its underside stays above the flaps
+    up = [(x, y, z) for x, z in deck_upper(y)]
+    return up + [(-1.06, y, .15), (1.06, y, .15)]
+grid("body_deck", [tail_ring(y) for y in (-4.45, -4.57, -4.69)], SKIN, sharp=25)
 chine_strip([k for k in spline(F) if 3.7 < k[0] < 7.45], lip=(1.63, 3.7 + .38, -.23))    # nose light runs onto the intake lip
 
 # slim tail booms tucked against the nozzles, only deep enough to carry the fins; they end level with the flaps
-B = [(-1.6, .95, .06, .10), (-2.8, 1.14, .13, .20), (-4.4, 1.16, .13, .19), (-5.62, 1.12, .02, .03)]
+B = [(-1.6, 1.00, .06, .05), (-2.8, 1.16, .10, .06), (-4.0, 1.20, .12, .06), (-4.55, 1.18, .05, .03)]
+HEX = [(1, 0), (.55, 1), (-.55, 1), (-1, 0), (-.55, -1), (.55, -1)]
 for s in (1, -1):
-    grid(f"boom{s}", [[(s*(x + hw*math.cos(2*math.pi*i/32)), y, -.10 + hh*math.sin(2*math.pi*i/32)) for i in range(32)]
+    grid(f"boom{s}", [[(s*(x + hw*c), y, .03 + hh*q) for c, q in HEX]
                       for y, x, hw, hh in spline(B)], SKIN)
+# nozzle side walls, blunt-ended: the middle one doubles as the centre tail
+def wall(name, x, stations):                             # station: y, half width, top z, bottom z
+    grid(name, [[(x-w, y, t), (x+w, y, t), (x+w, y, b), (x-w, y, b)] for y, w, t, b in stations], SKIN, sharp=25)
+wall("wall_mid", 0, [(-4.2, .108, .22, -.20), (-4.69, .108, .19, -.40), (-5.05, .09, .12, -.34), (-5.45, .055, .04, -.10)])
+for s_ in (1, -1):                                        # outer walls run out to the shelf edge: y, outer x, inner top, outer top, inner and outer bottom
+    grid(f"wall_out{s_}", [[(s_*1.033, y, t), (s_*xo, y, to), (s_*xo, y, bo), (s_*1.033, y, b)] for y, xo, t, to, b, bo in
+                           [(-4.5, 1.33, .17, .10, -.36, -.04), (-4.69, 1.35, .17, .095, -.40, -.02),
+                            (-5.05, 1.26, .12, .07, -.34, -.03), (-5.45, 1.14, .05, .035, -.12, -.04)]], SKIN, sharp=25)
+
 # V fins (Ifrit angle and outline)
 K = [(-0.35, -3.0, -6.05, 1.3), (2.85, -4.85, -6.2, .3), (3.1, -5.35, -6.12, .1)]
 V = [tuple(a + (b-a)*i/12 for a, b in zip(p, q)) for p, q in zip(K, K[1:]) for i in range(12)] + [K[-1]]
@@ -48,10 +89,11 @@ def box(y, x, hw, hh, p, n=64):
     return out
 def flap(name, x0, x1, side):
     cx = (x0+x1)/2; v = []
-    top = [(x0, YH-.06, .0), (x1, YH-.06, .0), (x1, -5.22, .11), (cx, -5.62, .18), (x0, -5.22, .11)]   # (x, y, drop toward axis)
+    gap = .02 if side > 0 else .06                           # only the lower flap swings far enough to need room
+    top = [(x0, YH-gap, .0), (x1, YH-gap, .0), (x1-.20, -5.56, .16), (x0+.20, -5.56, .16)]   # (x, y, drop toward axis)
     for x, y, d in top: v.append((x, y, ZC + side*(HH + .03 - d)))
     for x, y, d in top: v.append((x, y, ZC + side*(HH - .07 - d*.55)))
-    f = [(0,1,2,3,4), (9,8,7,6,5)] + [(i, i+5, (i+1)%5+5, (i+1)%5) for i in range(5)]
+    f = [(0,1,2,3), (7,6,5,4)] + [(i, i+4, (i+1)%4+4, (i+1)%4) for i in range(4)]
     o = mesh(name, v, f, METAL, sharp=25)
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
     return o
@@ -196,11 +238,30 @@ for i, s_ in enumerate((1, -1)):
     for v in d.data.vertices: v.co.x = s_*(WX0+WX1)/2 + (v.co.x - s_*(WX0+WX1)/2)*0.97        # panel gap
     well_doors.append((d, hinge, -s_*104))
 
+# nose gear well: two belly doors hinged on their outer edges, shut again once the leg is up
+NW, NY0, NY1, NCEIL = .24, 3.12, 4.94, -.16
+for s_ in (1, -1):
+    x0, x1 = sorted((0, s_*NW))
+    planes = [((0, 0, 0), (1, 0, 0)), ((s_*NW, 0, 0), (1, 0, 0)), ((0, NY0, 0), (0, 1, 0)), ((0, NY1, 0), (0, 1, 0))]
+    d = cut(planes, lambda c: x0 < c.x < x1 and NY0 < c.y < NY1 and c.z < -.5, f"well_door_nose{s_}")
+    def ceil(p): return Vector((p.x, p.y, NCEIL))
+    walls(f"fan_duct_bay_wellnose{s_}", d, ceil, lambda a, b: abs(a.x) < 1e-3 and abs(b.x) < 1e-3)
+    mesh(f"fan_duct_bay_wellnoseroof{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], INSIDE)
+    edge_ = [v.co for v in d.data.vertices if abs(v.co.x - s_*NW) < 0.012]
+    hinge = sum(edge_, Vector()) / len(edge_); hinge.y = 0
+    for v in d.data.vertices: v.co.x *= 0.97                               # panel gap at the hinge only: the doors meet in the middle
+    well_doors.append((d, hinge, -s_*98))
+
+# body, intakes and the doors cut from them are shaded as flat faces: smoothed normals drew a zigzag along the nose
+for o in scene.collection.objects:
+    if o.type == "MESH" and o.name.startswith(("body", "cheek", "boom", "wall", "bay_door", "fan_door", "well_door_nose")):
+        for p in o.data.polygons: p.use_smooth = o.name.startswith("body") and p.center.y < -3.0
+
 # panel lines
 bpy.context.view_layer.update()
-trees = [tree(body)] + [tree(o) for o in wings]
-body_lines = [[(0.03, -0.3), (0.32, -0.55), (0.62, -0.3), (0.91, -0.55)], [(0.03, -2.3), (0.3, -2.05), (0.55, -2.3), (0.82, -2.05)],
-              [(0.7, 1.3), (0.9, -1.4), (0.75, -3.0)]]
+trees = [tree(body), tree(scene.collection.objects["body_deck"])] + [tree(o) for o in wings]
+body_lines = [[(0.03, -0.3), (0.32, -0.55), (0.62, -0.3), (0.91, -0.55)], [(0.46, -2.9), (0.70, -2.9), (0.74, -3.7), (0.48, -3.7), (0.46, -2.9)],    # hump access hatch
+              [(0.7, 1.3), (0.9, -1.1)]]
 wing_lines = [[(2.1, -5.2), (3.9, -4.65), (5.7, -4.0)], [(3.9, -4.65), (3.9, -5.25)]]       # control surfaces
 for line in [[(x, S(y)) for x, y in l] for l in body_lines] + wing_lines:
     decal(line, LINE)
@@ -259,7 +320,7 @@ for k in range(41):                                   # wheel doors against the 
             if t.overlap(tree(core[n], core[n].matrix_world.copy())): hits.setdefault((d.name, n), []).append(k*100//40)
 pose(0, 0, 1); bpy.context.view_layer.update()
 for o in [o for o in scene.collection.objects if o.name.startswith("fan_duct_bay_well")]:
-    for n in MAIN["L"] + MAIN["R"]:
+    for n in GEAR:
         if tree(o).overlap(tree(core[n], core[n].matrix_world.copy())): hits.setdefault((o.name, n), []).append(100)
 for (a, b), v in hits.items():
     if a.startswith(("well_door", "fan_duct_bay_well")): print("CLIP", a, "vs", b, "at %", v)
