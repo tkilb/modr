@@ -4,7 +4,10 @@ from UnityPy.helpers.MeshHelper import MeshHandler
 warnings.filterwarnings("ignore")
 UnityPy.config.FALLBACK_UNITY_VERSION = "6000.3.28f1"
 env = UnityPy.load(sys.argv[1] + "/resources.assets")
-want = {19817: "vagrant", 19660: "multirole1", 19659: "smallfighter1", 19658: "fighter1"}
+# looked up by prefab name: path ids shift when the game updates
+want = {"VTOLTrainer1": "vagrant", "Multirole1": "multirole1", "SmallFighter1": "smallfighter1", "AAM2": "scythe", "AAM3": "irm_s2",
+        "AAM2_triple_internal": "rack_front", "AAM2_double_internal": "rack_rear",   # Scythe racks: bays
+        "AAM2_double": "rack_inner", "AAM2_single": "rack_outer"}                  # and wing pylons
 
 os.makedirs("stock", exist_ok=True)
 
@@ -45,12 +48,19 @@ def walk(t, parent, path, parts, root=False):
     if g.m_IsActive:
         for c in t.m_Children: walk(c.read(), world, path + "/" + g.m_Name, parts)
 
+found = set()
 for o in env.objects:
-    if o.type.name == "GameObject" and o.path_id in want:
-        g = o.read()
-        t = next(c.component for c in g.m_Component if c.component.type.name == "Transform").read()
-        parts = []; walk(t, np.eye(4), "", parts, root=True)
-        pickle.dump(parts, open(f"stock/{want[o.path_id]}.pkl", "wb"))
-        allv = np.array([p for q in parts for p in q["v"]])
-        print(want[o.path_id], len(parts), "parts", sum(len(q["f"]) for q in parts), "tris", "size", np.ptp(allv, axis=0).round(2))
-        print("  ", [q["name"] for q in parts])
+    if o.type.name != "GameObject": continue
+    g = o.read()
+    if g.m_Name not in want: continue
+    t = next((c.component for c in g.m_Component if c.component.type.name == "Transform"), None)
+    if t is None: continue
+    t = t.read()
+    if t.m_Father.path_id: continue                 # prefab roots only
+    key = want[g.m_Name]; found.add(g.m_Name)
+    parts = []; walk(t, np.eye(4), "", parts, root=True)
+    pickle.dump(parts, open(f"stock/{key}.pkl", "wb"))
+    allv = np.array([p for q in parts for p in q["v"]])
+    print(key, len(parts), "parts", sum(len(q["f"]) for q in parts), "tris", "size", np.ptp(allv, axis=0).round(2))
+    print("  ", [q["name"] for q in parts])
+if set(want) - found: sys.exit(f"not found in the game files: {sorted(set(want) - found)}")

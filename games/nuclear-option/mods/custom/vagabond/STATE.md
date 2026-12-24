@@ -1,4 +1,4 @@
-# Vagabond: state (parked 2026-12-23)
+# Vagabond: state (2026-12-24)
 
 ## Goal
 A rank 4 aircraft mod for Nuclear Option. Working name was "Super Vagrant"; now **Vagabond**.
@@ -8,25 +8,37 @@ Futuristic VTOL. The owner does not use Blender: all modelling is scripted, revi
 - Front like the F-35: chined nose, one-piece canopy, two side intakes with bumps, **no central intake**. Should read narrow.
   (The Vagrant appealed because it takes after the F-35.)
 - Vortex engines, swivel nozzle and lift fan, with the game's own VTOL movement.
-- Ifrit-like wings, about 20% larger (done as span: 13.1 m), blended into the body at the front.
+- Ifrit-like wings, about 20% larger (done as span: 13.1 m, then narrowed to 12.0 m by squeezing the outer wing; rendered 2026-12-24, awaiting the owner's verdict), blended into the body at the front.
 - Two Ifrit-style V fins, not four rear surfaces.
 - Clean geometry: no gaps, no patched-together panels. No clipping in VTOL.
 
 Dropped: an original low-poly shape, the Vagrant airframe with added details, Vagrant nozzles, Vortex tail fins.
 
-## Where it stands
-`src/build.py` makes a one-piece body, wings, fins and booms. From the game it takes only the Vortex's moving
-engine parts, lift fan blades and landing gear. Clipping check: 0 hits (moving parts vs airframe, 21 steps).
-`docs/overview.jpg` is the latest look. The owner has **not yet said whether it looks right**.
+Changes of 2026-12-24 (these replace the Vortex swivel nozzle above):
+- Twin flat F-22-style nozzles of our own; two copies of the Vortex nozzle were rejected as looking copy-pasted.
+- Ifrit weapon bay layout: front, rear and two side bays.
+- Fuselage stretched 4.3 m behind the lift fan (about 18.5 m long) to fit the bays.
 
-### Open items, in order
-1. Vortex `nozzle_retractPanel` hangs below the tail in forward flight.
-2. Jagged stair-step line along each side of the nose (cause not checked).
-3. Rear nozzle sits very exposed between the booms; an F-35 has more body around it.
-4. No cockpit interior or pilot, weapon bays, weapon pylons or gear doors.
-5. Flat paint only: no UV map, textures or livery. Panel and light lines are thin 3D strips.
-   Do UVs and textures after the shape is final.
-6. Control surfaces are only drawn lines; they need to be separate parts. V fins must handle pitch and yaw.
+## Where it stands (v23)
+Intakes: NO ledge, shelf or mini wing on top (owner has said this twice); v20 and v21 patched the separate duct (owner: gaps and awkward added parts; do it like the F-35). v22 rebuilds the intake as part of the body (owner: construction looks great). v23 tightens the mouth and runs the nose edge into the lip (not yet judged).
+Style direction (owner, 2026-12-24): a fine tune, not an overhaul. Modern stealth angles like the F-22, F-35 and KR-67, never F-117 facets; intakes in the Vagrant's sharp style. v16 did the body, nose and intakes (owner: perfect except the intakes). v17 gives the intakes the Vagrant's five-sided mouth and drops the top shelf, which the owner disliked (owner: mouth shape is right, but it looked detached). v18 fairs the ducts into the body; not yet judged. Still to restyle: wing root, booms, nozzles, door edges, fins.
+Payload (agreed 2026-12-24): the Ifrit's loadout table, slightly weaker. Rear bay missiles 2 (AGM-68: 1), outer pylons 1 per wing, 27 mm cannon with 540 rounds. Otherwise as the Ifrit; side bays IRM-S2 only.
+v14 shows it with the game's own rack meshes (13 missiles with Scythes). Line drawing only, not yet judged.
+Since the version the owner liked (in `docs/overview.jpg`): about 16.8 m long to the fin tips (tail trimmed 0.9 m in v12), slim tail booms, the Vagrant's gear
+(moved aft and out where the owner marked it) with flat-folding main wheels, and a deeper wing root to hold it.
+Clip check: 0 hits. Folded gear is inside the skin. Internal loadout the owner wants: AAM-29 Scythe in the front bay (2 per side) and rear bay (1 per side), IRM-S2 only in the side bays (1 each). The real game meshes sit in the bays and are in the clip check. v13 has not been judged yet.
+From the game come the lift fan blades (Vortex) and the landing gear (Vagrant).
+
+### Open items
+0. Planned: make the V fins all-moving like the Ifrit's; then ailerons and flaps. Then an early untextured flight test.
+1. Gear: main wheel wells and doors added in v15 (not yet judged); nose gear still has neither. the fold motion is our own and untested in game. Copy the Vagrant's suspension values.
+2. Nozzles: no side walls, flaps are plain slabs.
+3. Weapon bays: stores are placed by hand; no racks or hardpoints; reuse of Ifrit bay parts untested.
+4. Jagged stair-step line along each side of the nose (cause not checked).
+5. Long bare middle of the body.
+6. No cockpit interior or pilot.
+7. Flat paint only: no UV map, textures or livery. Do these after the shape is final.
+8. Control surfaces are only drawn lines; they need to be separate parts.
 
 ### Then, into the game (none of this is started)
 - BepInEx 5 + nikkorap's Blueprinter; Blueprinter Editor in **Unity 6000.3.28f1** (the game is native Linux here).
@@ -37,6 +49,7 @@ engine parts, lift fan blades and landing gear. Clipping check: 0 hits (moving p
 - Hit boxes, flight model and gear positions must match the new shape.
 
 ## Build
+Bump `VERSION` for each new design round; it is stamped on every image. `WIRE=1 ./build.sh` draws lines only.
 `./build.sh` (first run makes `.venv`, exports from the game into `stock/`, then renders into `out/`).
 
 | File | Role |
@@ -46,9 +59,11 @@ engine parts, lift fan blades and landing gear. Clipping check: 0 hits (moving p
 | `src/wing.py` | One-piece wing outline and thickness |
 | `src/common.py`, `src/blender_tools.py` | Materials, lofting, studio lighting |
 | `tools/extract.py` | Game meshes to `stock/*.pkl` |
-| `tools/vortex_pose.py` | Vortex swivel positions (21 steps) to `stock/vortex_pose.pkl` |
+| `tools/vortex_pose.py` | Vortex swivel positions; no longer used by the build |
 
 ## Facts worth keeping
+- Aircraft are looked up by prefab name; internal path ids shift when the game updates.
+- On the desktop: `./build.sh "/mnt/gaming/SteamLibrary/steamapps/common/Nuclear Option"`.
 - Blender axes: +X right, +Y nose, +Z up, metres. Unity (x, y, z) becomes (x, z, y); reverse triangle order.
 - Game object names: `VTOLTrainer1` = VT-7 Vagrant, `Multirole1` = Ifrit, `SmallFighter1` = Vortex.
 - Vortex swivel comes from its `SwivelDuctSystem` component: three bearings, nozzle vanes, retract panel,

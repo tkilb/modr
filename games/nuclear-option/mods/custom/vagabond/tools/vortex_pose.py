@@ -20,9 +20,15 @@ def walk(t, parent, path, root=False):
                 if re.search("swivelTransforms|openAngle|DuctedThrust|LiftFan|Door", cls + json.dumps(d, default=str)): comps.append((g.m_Name, cls, d))
             except Exception: pass
     for ch in t.m_Children: walk(ch.read(), w, p)
-for o in env.objects:
-    if o.assets_file.name == "resources.assets" and o.type.name == "GameObject" and o.path_id == 19659:
-        walk(next(c.component for c in o.read().m_Component if c.component.type.name == "Transform").read(), np.eye(4), "", True)
+def vortex_root():                             # by name: path ids shift when the game updates
+    for o in env.objects:
+        if o.assets_file.name != "resources.assets" or o.type.name != "GameObject": continue
+        g = o.read()
+        if g.m_Name != "SmallFighter1": continue
+        t = next((c.component for c in g.m_Component if c.component.type.name == "Transform"), None)
+        if t is not None and not t.read().m_Father.path_id: return t.read()
+    sys.exit("SmallFighter1 not found in the game files")
+rt = vortex_root(); walk(rt, np.eye(4), "", True)
 sys_d = next(d for n, c, d in comps if c == "SwivelDuctSystem")
 def xyz(v): return np.array([v["x"], v["y"], v["z"]], float)
 def euler(e):                                  # Unity order: Ry * Rx * Rz
@@ -46,8 +52,6 @@ def pose(t, parent, h, out, root=False):
     w = parent @ local
     out[info[i]["name"]] = P @ (w @ np.linalg.inv(info[i]["M"])) @ P
     for c in t.m_Children: pose(c.read(), w, h, out)
-root = next(o for o in env.objects if o.assets_file.name == "resources.assets" and o.type.name == "GameObject" and o.path_id == 19659)
-rt = next(c.component for c in root.read().m_Component if c.component.type.name == "Transform").read()
 frames = []
 for k in range(21):
     out = {}; pose(rt, np.eye(4), k/20, out, True); frames.append(out)

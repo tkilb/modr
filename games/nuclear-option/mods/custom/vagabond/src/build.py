@@ -1,4 +1,4 @@
-# Vagabond: one-piece F-35-style body around the Vortex engines, Ifrit-style wings and V fins.
+# Vagabond: one-piece F-35-style body with twin flat nozzles, Ifrit-style wings and V fins.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from mathutils import Matrix
@@ -11,24 +11,21 @@ for m in (SKIN, TRIM, METAL):
         if l.to_socket.name == "Roughness": m.node_tree.links.remove(l)
 INSIDE = mat("inside", (0.02, 0.022, 0.027), 0.4, 0.65)
 
-# only the moving engine parts, lift fan and landing gear come from the Vortex
-MOVING = ["nozzle_retractPanel", "nozzle_vane_upper", "nozzle_vane_lower", "swivelDuct1", "swivelDuct2", "swivelDuct3", "afterburner_nozzle"]
-KEEP = re.compile(r"^(nozzle|swivelDuct|afterburner_nozzle|liftFan_blades|gear_[FLR]|wheel_[FLR])")
+# only the lift fan blades come from the Vortex; the landing gear is the Vagrant's
+def stock(key): return pickle.load(open(os.path.join(ROOT, "stock", key + ".pkl"), "rb"))
 core = {}
-for p in pickle.load(open(os.path.join(ROOT, "stock", "smallfighter1.pkl"), "rb")):
-    if KEEP.match(p["name"]) and not HIDE.search(p["name"]): core[p["name"]] = mesh(p["name"], p["v"], p["f"], METAL)
-frames = pickle.load(open(os.path.join(ROOT, "stock", "vortex_pose.pkl"), "rb"))
-def motion(n, h): return Matrix([list(r) for r in frames[round(h*20)][n]])
-
+for p in stock("smallfighter1"):
+    if p["name"].startswith("liftFan_blades") and not HIDE.search(p["name"]): core[p["name"]] = mesh(p["name"], p["v"], p["f"], METAL)
+exec(open(os.path.join(SRC, "gear.py")).read())
 exec(open(os.path.join(SRC, "front.py")).read())     # section(), canopy, cheek intakes, nose light
-F = [(7.95, .01, .01, .01, -.36), (7.2, .36, .22, .20, -.38), (6.1, .70, .46, .44, -.37), (5.0, .91, .68, .72, -.32),
-     (4.0, 1.04, .86, .90, -.26), (3.0, 1.14, .99, .99, -.21), (1.5, 1.28, 1.00, 1.04, -.19), (0.0, 1.34, .88, 1.00, -.16),
-     (-1.8, 1.30, .78, .88, -.13), (-3.4, 1.12, .68, .72, -.12), (-4.6, .86, .60, .62, -.12)]
-body = grid("body", [section(*k) for k in spline(F)], SKIN, caps=(True, False))
-chine_strip([k for k in spline(F) if 4.45 < k[0] < 7.45])
+F = [(7.95, .01, .01, .01, -.36), (7.2, .36, .22, .20, -.38), (6.1, .70, .46, .44, -.37), (5.0, .91, .62, .78, -.26),
+     (4.0, 1.05, .62, 1.14, -.02), (3.0, 1.14, .78, 1.20, .00), (1.5, 1.28, 1.00, 1.04, -.19), (0.0, 1.34, .88, 1.00, -.16),
+     (-1.8, 1.30, .78, .88, -.13), (-3.4, 1.20, .62, .85, -.12), (-4.45, 1.08, .40, .72, -.12)]
+body = grid("body", [facet(*k) for k in spline(F)], SKIN, caps=(True, True), sharp=25)
+chine_strip([k for k in spline(F) if 3.7 < k[0] < 7.45], lip=(1.63, 3.7 + .38, -.23))    # nose light runs onto the intake lip
 
-# tail booms beside the nozzle, carrying the fins
-B = [(-1.6, .85, .10, .18), (-2.8, 1.00, .30, .34), (-4.4, 1.03, .31, .32), (-5.6, 1.02, .24, .22), (-6.2, 1.00, .10, .07)]
+# slim tail booms tucked against the nozzles, only deep enough to carry the fins; they end level with the flaps
+B = [(-1.6, .95, .06, .10), (-2.8, 1.14, .13, .20), (-4.4, 1.16, .13, .19), (-5.62, 1.12, .02, .03)]
 for s in (1, -1):
     grid(f"boom{s}", [[(s*(x + hw*math.cos(2*math.pi*i/32)), y, -.10 + hh*math.sin(2*math.pi*i/32)) for i in range(32)]
                       for y, x, hw, hh in spline(B)], SKIN)
@@ -37,13 +34,47 @@ K = [(-0.35, -3.0, -6.05, 1.3), (2.85, -4.85, -6.2, .3), (3.1, -5.35, -6.12, .1)
 V = [tuple(a + (b-a)*i/12 for a, b in zip(p, q)) for p, q in zip(K, K[1:]) for i in range(12)] + [K[-1]]
 cant = math.radians(41)
 for s in (1, -1):
-    surface(f"vfin{s}", V, .13, SKIN, lambda u, y, h: (s*(1.2 + u*math.cos(cant) - h*math.sin(cant)), y, 0.12 + u*math.sin(cant) + h*math.cos(cant)))
+    surface(f"vfin{s}", V, .13, SKIN, lambda u, y, h: (s*(1.38 + u*math.cos(cant) - h*math.sin(cant)), y, 0.12 + u*math.sin(cant) + h*math.cos(cant)))
 core_wings = True
 exec(open(os.path.join(SRC, "wing.py")).read())
 
+# F-22-style flat nozzles: a square-ish nacelle per engine, then hinged wedge flaps
+NX, HW, ZC, HH, YH = 0.57, 0.47, -0.12, 0.27, -4.7
+def box(y, x, hw, hh, p, n=64):
+    out = []
+    for i in range(n):
+        a = 2*math.pi*i/n; c, q = math.cos(a), math.sin(a)
+        out.append((x + hw*math.copysign(abs(c)**p, c), y, ZC + hh*math.copysign(abs(q)**p, q)))
+    return out
+def flap(name, x0, x1, side):
+    cx = (x0+x1)/2; v = []
+    top = [(x0, YH-.06, .0), (x1, YH-.06, .0), (x1, -5.22, .11), (cx, -5.62, .18), (x0, -5.22, .11)]   # (x, y, drop toward axis)
+    for x, y, d in top: v.append((x, y, ZC + side*(HH + .03 - d)))
+    for x, y, d in top: v.append((x, y, ZC + side*(HH - .07 - d*.55)))
+    f = [(0,1,2,3,4), (9,8,7,6,5)] + [(i, i+5, (i+1)%5+5, (i+1)%5) for i in range(5)]
+    o = mesh(name, v, f, METAL, sharp=25)
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
+    return o
+flaps = []
+for s_ in (1, -1):
+    x = s_*NX
+    grid(f"nacelle{s_}", [box(-2.2, x*.8, .30, .28, .8), box(-3.3, x, .46, .34, .55), box(-4.2, x, .50, .32, .3), box(YH+.01, x, HW, HH+.03, .16)], SKIN, caps=(False, False))
+    mesh(f"fan_duct_throat{s_}", box(-4.55, x, HW-.02, HH, .16), [tuple(range(64))], INSIDE)
+    grid(f"liner{s_}", [box(YH+.01, x, HW, HH+.03, .16), box(-4.55, x, HW-.02, HH, .16)], TRIM, caps=(False, False))
+    for side, deg in ((1, 55), (-1, 88)):
+        flaps.append((flap(f"flap{s_}{side}", x-HW+.02, x+HW-.02, side), Vector((x, YH, ZC + side*(HH-.01))), deg))
+# stretch the airframe behind the lift fan to fit Ifrit-length bays; the nose and canopy do not move
+SA, SB, SL = 1.4, -2.0, 2.6
+def S(y): return y if y >= SA else (y - SL if y <= SB else SA - (SA-y)*(SA-SB+SL)/(SA-SB))
+for o in scene.collection.objects:
+    if o.type == "MESH" and o.name not in core and o not in wings:   # wing.py is already in final coordinates
+        for v in o.data.vertices: v.co.y = S(v.co.y)
+flaps = [(o, Vector((h.x, S(h.y), h.z)), d) for o, h, d in flaps]
+
 # openings cut from the body skin
-def cut(planes, inside, keep_as=None):
-    bm = bmesh.new(); bm.from_mesh(body.data)
+def cut(planes, inside, keep_as=None, obj=None):
+    obj = obj or body
+    bm = bmesh.new(); bm.from_mesh(obj.data)
     for co, no in planes:
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], plane_co=co, plane_no=no)
     bm.faces.ensure_lookup_table()
@@ -53,7 +84,7 @@ def cut(planes, inside, keep_as=None):
         v = [tuple(q.co) for f in sel for q in f.verts]; faces, i = [], 0
         for f in sel: faces.append(tuple(range(i, i+len(f.verts)))); i += len(f.verts)
         part = mesh(keep_as, v, faces, SKIN)
-    bmesh.ops.delete(bm, geom=sel, context="FACES_ONLY"); bm.to_mesh(body.data); bm.free(); return part
+    bmesh.ops.delete(bm, geom=sel, context="FACES_ONLY"); bm.to_mesh(obj.data); bm.free(); return part
 def about(p, axis, deg):
     return Matrix.Translation(p) @ Matrix.Rotation(math.radians(deg), 4, axis) @ Matrix.Translation(-Vector(p))
 
@@ -74,21 +105,112 @@ for d in (top_door, door_L, door_R):                          # panel gap
 def wall(z, n=64): return [(0.63*math.cos(2*math.pi*i/n), (Y0+Y1)/2 + 0.70*math.sin(2*math.pi*i/n), z) for i in range(n)]
 grid("fan_duct", [wall(-0.72), wall(0.55)], INSIDE, caps=(False, False))
 
-swept = [motion(n, k/20) @ v.co for k in range(21) for n in MOVING if n != "nozzle_vane_upper" for v in core[n].data.vertices]
-low = [p for p in swept if p.z < -0.3]
-half = max(abs(p.x) for p in low) + 0.03; ya = min(p.y for p in low) - 0.05; yb = max(p.y for p in low) + 0.05
-cut([((half, 0, 0), (1, 0, 0)), ((-half, 0, 0), (1, 0, 0)), ((0, ya, 0), (0, 1, 0)), ((0, yb, 0), (0, 1, 0))],
-    lambda c: ya < c.y < yb and abs(c.x) < half and c.z < -0.1)
+# weapon bays in the Ifrit's layout: front and rear belly bays, one side bay in each intake; doors cut from our skin
+bay_doors, missiles = [], []
+STORE = mat("store", (0.62, 0.63, 0.6), 0.1, 0.45)
+def walls(name, part, depth, skip):
+    bm = bmesh.new(); bm.from_mesh(part.data); v, f = [], []
+    for e in bm.edges:
+        a, b = e.verts[0].co.copy(), e.verts[1].co.copy()
+        if len(e.link_faces) != 1 or skip(a, b): continue
+        i = len(v); v += [tuple(a), tuple(b), tuple(depth(b)), tuple(depth(a))]; f.append((i, i+1, i+2, i+3))
+    bm.free(); mesh(name, v, f, INSIDE)
+def add_door(d, axis, hinge_value, turn, centre, width):
+    pts = [v.co for v in d.data.vertices if abs(v.co[axis]-hinge_value) < 0.012]
+    hinge = sum(pts, Vector()) / len(pts); hinge.y = 0
+    for v in d.data.vertices:                                 # panel gap
+        v.co[axis] = centre + (v.co[axis]-centre) * (1 - 0.02/width)
+    bay_doors.append((d, hinge, turn))
+def store(key):                                        # a game weapon mesh, centred, to prove it fits
+    parts = stock(key); pts = [Vector(q) for p in parts for q in p["v"]]
+    mid = Vector([(min(q[i] for q in pts) + max(q[i] for q in pts))/2 for i in range(3)])
+    return [([Vector(q) - mid for q in p["v"]], p["f"]) for p in parts]
+STORES = {key: store(key) for key in ("scythe", "irm_s2")}           # belly bays, side bays
+def missile(name, x, y, z, key="scythe"):
+    return [mesh(f"{name}_{i}", [tuple(q + Vector((x, y, z))) for q in v], f, STORE) for i, (v, f) in enumerate(STORES[key])]
+def rack(name, key, at):                              # a game rack with its missiles; its own origin is the mount point
+    return [mesh(f"{name}_{i}", [tuple(Vector(q) + Vector(at)) for q in p["v"]], p["f"], STORE) for i, p in enumerate(stock(key))]
+HALF, CEIL = 0.63, -0.42
+for bay_name, ya, yb in (("front", -2.65, 1.45), ("rear", -6.7, -2.75)):
+    for s_ in (1, -1):
+        x0, x1 = sorted((0.0, s_*HALF))
+        d = cut([((0, 0, 0), (1, 0, 0)), ((s_*HALF, 0, 0), (1, 0, 0)), ((0, ya, 0), (0, 1, 0)), ((0, yb, 0), (0, 1, 0))],
+                lambda c: x0 < c.x < x1 and ya < c.y < yb and c.z < -0.3, f"bay_door_{bay_name}{s_}")
+        walls(f"fan_duct_bay_{bay_name}{s_}", d, lambda p: Vector((p.x, p.y, CEIL)),
+              lambda a, b: abs(a.x) < 1e-3 and abs(b.x) < 1e-3)
+        add_door(d, 0, s_*HALF, s_*-92, s_*HALF/2, HALF)
+    mesh(f"fan_duct_bay_roof_{bay_name}", [(-HALF, ya, CEIL), (HALF, ya, CEIL), (HALF, yb, CEIL), (-HALF, yb, CEIL)], [(0, 1, 2, 3)], INSIDE)
+    key, dy, dz = ("rack_front", -0.77, -0.68) if bay_name == "front" else ("rack_rear", -4.97, -0.60)
+    missiles += rack(f"missile_{bay_name}", key, (0, dy, dz))
+ya, yb, zl, zm, zh = -2.4, 1.3, -0.70, -0.52, -0.34
+for s_ in (1, -1):
+    cheek = scene.collection.objects[f"cheek{s_}"]
+    cut([((s_*1.12, 0, 0), (1, 0, 0)), ((0, 0, zl), (0, 0, 1)), ((0, 0, zh), (0, 0, 1)), ((0, ya, 0), (0, 1, 0)), ((0, yb, 0), (0, 1, 0))],
+        lambda c: c.x*s_ > 1.12 and zl < c.z < zh and ya < c.y < yb)     # body skin hidden inside the intake would block the bay
+    for tag, lo, hi, hz, turn in (("up", zm, zh, zh, -95), ("low", zl, zm, zl, 95)):
+        d = cut([((0, 0, lo), (0, 0, 1)), ((0, 0, hi), (0, 0, 1)), ((0, ya, 0), (0, 1, 0)), ((0, yb, 0), (0, 1, 0))],
+                lambda c: lo < c.z < hi and ya < c.y < yb and c.x*s_ > 1.3, f"bay_door_side_{tag}{s_}", cheek)
+        walls(f"fan_duct_bay_side_{tag}{s_}", d, lambda p: Vector((s_*1.18, p.y, p.z)),
+              lambda a, b: abs(a.z - zm) < 1e-3 and abs(b.z - zm) < 1e-3)
+        add_door(d, 2, hz, s_*turn, (lo+hi)/2, hi-lo)
+    missiles += missile(f"missile_side{s_}", s_*1.30, -0.55, -0.52, "irm_s2")
+
+# wing pylons (Ifrit layout, one missile less on each outer pylon) and the 27 mm cannon port, 540 rounds
+def wing_under(x, y):
+    hit = tree(wings[0 if x > 0 else 1]).ray_cast(Vector((x, y, -3)), Vector((0, 0, 1)))[0]
+    return hit.z
+PYLONS = (("inner", "rack_inner", 2.9, -3.1), ("outer", "rack_outer", 4.3, -3.5))
+for s_ in (1, -1):
+    for tag, key, u, y in PYLONS:
+        low = min(wing_under(s_*u, y + d) for d in (-0.7, 0, 0.7)) - 0.14          # rack hangs from here
+        rings = []
+        for d, w in ((0.9, .01), (0.7, .05), (-0.6, .05), (-0.9, .01)):
+            top = wing_under(s_*u, y + d) + 0.01
+            rings.append([(s_*u - w, y + d, top), (s_*u + w, y + d, top), (s_*u + w, y + d, low), (s_*u - w, y + d, low)])
+        grid(f"pylon_{tag}{s_}", rings, TRIM)
+        rack(f"store_{tag}{s_}", key, (s_*u, y, low))
+port = [tree(body), tree(scene.collection.objects["cheek1"])]
+def on_top(x, y):
+    hits = [h for h in (t.ray_cast(Vector((x, y, 5)), Vector((0, 0, -1)))[0] for t in port) if h]
+    return max(hits, key=lambda h: h.z) + Vector((0, 0, 0.005))
+cu = bpy.data.curves.new("gunport", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.045; cu.use_fill_caps = True
+sp = cu.splines.new("POLY"); sp.points.add(8)
+for i, q in enumerate(sp.points): q.co = (*on_top(1.22, 0.9 - 0.07*i), 1); q.radius = math.sin(math.pi*(i + 0.6)/9.2)
+cu.materials.append(DARK); scene.collection.objects.link(bpy.data.objects.new("gunport", cu))
+
+# main wheel wells in the wing roots: one door each, hinged on its outboard edge, open while the gear is down
+well_doors = []
+WX0, WX1, WY0, WY1 = 1.22, 2.02, -5.68, -3.38
+for i, s_ in enumerate((1, -1)):
+    x0, x1 = sorted((s_*WX0, s_*WX1))
+    box_planes = [((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0)), ((0, WY0, 0), (0, 1, 0)), ((0, WY1, 0), (0, 1, 0))]
+    within = lambda c: x0 < c.x < x1 and WY0 < c.y < WY1
+    cut(box_planes, within, None, scene.collection.objects[f"boom{s_}"])          # boom skin buried in the wing root
+    d = cut(box_planes, lambda c: within(c) and c.z < -0.14, f"well_door{s_}", wings[i])
+    top = tree(wings[i])
+    def ceil(p): return Vector((p.x, p.y, max(p.z, top.ray_cast(Vector((p.x, p.y, 3)), Vector((0, 0, -1)))[0].z - 0.004)))
+    walls(f"fan_duct_bay_well{s_}", d, ceil, lambda a, b: False)
+    mesh(f"fan_duct_bay_wellroof{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], INSIDE)
+    edge_ = [v.co for v in d.data.vertices if abs(v.co.x - s_*WX1) < 0.02]
+    hinge = sum(edge_, Vector()) / len(edge_); hinge.y = 0
+    for v in d.data.vertices: v.co.x = s_*(WX0+WX1)/2 + (v.co.x - s_*(WX0+WX1)/2)*0.97        # panel gap
+    well_doors.append((d, hinge, -s_*104))
 
 # panel lines
 bpy.context.view_layer.update()
 trees = [tree(body)] + [tree(o) for o in wings]
-for line in [[(0.03, -0.3), (0.32, -0.55), (0.62, -0.3), (0.91, -0.55)], [(0.03, -2.3), (0.3, -2.05), (0.55, -2.3), (0.82, -2.05)],
-             [(0.7, 1.3), (0.9, -1.4), (0.75, -3.0)], [(2.0, -3.0), (3.6, -2.85), (6.0, -2.3)], [(3.6, -2.85), (3.6, -3.7)]]:
+body_lines = [[(0.03, -0.3), (0.32, -0.55), (0.62, -0.3), (0.91, -0.55)], [(0.03, -2.3), (0.3, -2.05), (0.55, -2.3), (0.82, -2.05)],
+              [(0.7, 1.3), (0.9, -1.4), (0.75, -3.0)]]
+wing_lines = [[(2.1, -5.2), (3.9, -4.65), (5.7, -4.0)], [(3.9, -4.65), (3.9, -5.25)]]       # control surfaces
+for line in [[(x, S(y)) for x, y in l] for l in body_lines] + wing_lines:
     decal(line, LINE)
 
-def pose(h):
-    for n in MOVING: core[n].matrix_world = motion(n, h)
+def pose(h, bays=0, gear=0):
+    gear_pose(gear)
+    shut = min(1.0, max(0.0, (gear - 0.85)/0.15))             # the wheel door closes once the leg is nearly up
+    for d, hinge, turn in well_doors: d.matrix_world = about(hinge, Vector((0, 1, 0)), turn*(1 - shut))
+    for d, hinge, turn in bay_doors: d.matrix_world = about(hinge, Vector((0, 1, 0)), turn*bays)
+    for o, hinge, deg in flaps: o.matrix_world = about(hinge, Vector((1, 0, 0)), deg*h)
     top_door.matrix_world = about(hinge_top, Vector((1, 0, 0)), 60*h)
     door_L.matrix_world = about(hinge_L, Vector((0, 1, 0)), 70*h)
     door_R.matrix_world = about(hinge_R, Vector((0, 1, 0)), -70*h)
@@ -97,8 +219,8 @@ os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "out", "vagabond.blend"))
 
 static = {o.name: tree(o) for o in scene.collection.objects if o.type == "MESH" and o.name not in core
-          and not o.name.startswith(("fan_door", "fan_duct"))}
-moving = [core[n] for n in MOVING] + [top_door, door_L, door_R]
+          and not o.name.startswith(("fan_door", "fan_duct", "flap", "bay_door", "missile", "store", "well_door"))}
+moving = [o for o, _, _ in flaps] + [top_door, door_L, door_R]
 hits = {}
 for k in range(21):
     pose(k/20); bpy.context.view_layer.update()
@@ -107,14 +229,41 @@ for k in range(21):
         for name, b in static.items():
             if t.overlap(b): hits.setdefault((o.name, name), []).append(k*5)
 for (a, b), v in hits.items(): print("CLIP", a, "vs", b, "at %", v)
+for k in range(11):                                   # bay doors and stores, including against the gear
+    pose(0, k/10); bpy.context.view_layer.update()
+    gear = {n: tree(core[n]) for n in GEAR}
+    for o in [d for d, _, _ in bay_doors]:
+        t = tree(o, o.matrix_world.copy())
+        for name, b in list(gear.items()) + [(m.name, tree(m)) for m in missiles]:
+            if t.overlap(b): hits.setdefault((o.name, name), []).append(k*10)
+for m in missiles:
+    for name, b in list(static.items()) + [(n.name, tree(n)) for n in scene.collection.objects if n.name.startswith("fan_duct_bay")]:
+        if tree(m).overlap(b): hits.setdefault((m.name, name), []).append(0)
+for (a, b), v in hits.items():
+    if a.startswith(("bay_door", "missile")): print("CLIP", a, "vs", b, "at %", v)
+for k in range(11):                                   # wing stores against the airframe, flaps and moving gear
+    pose(k/10, 0, k/10); bpy.context.view_layer.update()
+    others = list(static.items()) + [(n, tree(core[n], core[n].matrix_world.copy())) for n in GEAR] + [(o.name, tree(o, o.matrix_world.copy())) for o, _, _ in flaps]
+    for m in [o for o in scene.collection.objects if o.name.startswith("store")]:
+        t = tree(m)
+        for name, b in others:
+            if not name.startswith("pylon") and t.overlap(b): hits.setdefault((m.name, name), []).append(k*10)
+for (a, b), v in hits.items():
+    if a.startswith("store"): print("CLIP", a, "vs", b, "at %", v)
+print("STORE lowest z %.2f, ground %.2f" % (min((o.matrix_world @ v.co).z for o in scene.collection.objects if o.name.startswith("store") for v in o.data.vertices), GROUND))
+for k in range(41):                                   # wheel doors against the moving gear
+    pose(0, 0, k/40); bpy.context.view_layer.update()
+    for d, _, _ in well_doors:
+        t = tree(d, d.matrix_world.copy())
+        for n in GEAR:
+            if t.overlap(tree(core[n], core[n].matrix_world.copy())): hits.setdefault((d.name, n), []).append(k*100//40)
+pose(0, 0, 1); bpy.context.view_layer.update()
+for o in [o for o in scene.collection.objects if o.name.startswith("fan_duct_bay_well")]:
+    for n in MAIN["L"] + MAIN["R"]:
+        if tree(o).overlap(tree(core[n], core[n].matrix_world.copy())): hits.setdefault((o.name, n), []).append(100)
+for (a, b), v in hits.items():
+    if a.startswith(("well_door", "fan_duct_bay_well")): print("CLIP", a, "vs", b, "at %", v)
 print("CLIP hits:", len(hits))
 
-shot = studio(os.path.join(ROOT, "out")); scene.cycles.samples = 64
-def side(name, direction, scale):
-    co = scene.camera; co.data.type = "ORTHO"; co.data.ortho_scale = scale
-    co.location = Vector(direction).normalized()*30; co.rotation_euler = (-co.location).to_track_quat("-Z", "Y").to_euler()
-    scene.render.filepath = os.path.join(ROOT, "out", name+".png"); bpy.ops.render.render(write_still=True)
-pose(0); bpy.context.view_layer.update()
-shot("front_angle", (18, 22, 10)); shot("top", ortho=22); shot("front", (6, 30, 8)); side("side", (1, 0.0001, 0.0001), 17)
-shot("rear_angle", (-17, -23, 11)); shot("high", (10, 8, 24), lens=70)
-pose(1); bpy.context.view_layer.update(); shot("vtol_under", (15, -17, -12)); shot("vtol_angle", (18, 22, 10))
+exec(open(os.path.join(SRC, "gear_fit.py")).read())
+exec(open(os.path.join(SRC, "wire.py" if os.environ.get("WIRE") else "renders.py")).read())

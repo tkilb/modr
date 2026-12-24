@@ -28,7 +28,7 @@ def load(key, skin, glass):
     return [mesh(p["name"], p["v"], p["f"], glass if re.match(r"canopy(Glass)?(_[FR])?(_exterior)?$", p["name"]) else skin)
             for p in parts if not HIDE.search(p["name"])]
 
-def studio(out):
+def studio(out, aim=(0, 0, 0), zoom=1.0):
     scene = bpy.context.scene
     w = bpy.data.worlds.new("w"); scene.world = w; w.use_nodes = True
     bg = w.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = (0.42, 0.47, 0.56, 1)
@@ -39,10 +39,11 @@ def studio(out):
     scene.render.engine = "CYCLES"; scene.cycles.samples = 48; scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = 1400, 900
     def shot(name, pos=None, ortho=None, lens=75):
-        co.location = pos or (0, -0.01, 40)
+        co.location = Vector(pos or (0, -0.01, 40)) * zoom
         co.rotation_euler = (-co.location).to_track_quat("-Z", "Y").to_euler()
         cam.type = "ORTHO" if ortho else "PERSP"
-        if ortho: cam.ortho_scale = ortho; co.rotation_euler = (0, 0, math.radians(-90))
+        if ortho: cam.ortho_scale = ortho * zoom; co.rotation_euler = (0, 0, math.radians(-90))
         else: cam.lens = lens
+        co.location += Vector(aim)
         scene.render.filepath = os.path.join(out, name + ".png"); bpy.ops.render.render(write_still=True)
     return shot

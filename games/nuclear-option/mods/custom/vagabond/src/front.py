@@ -1,4 +1,4 @@
-# F-35-style front: slim chined nose, two cheek intakes with bumps, flat belly, no central intake.
+# Front end: faceted chined nose, two Vagrant-style side intakes, no central intake.
 def section(y, w, top, bot, z, pu=1.7, pl=2.2, n=48):
     pts = []
     for i in range(n+1):
@@ -11,29 +11,42 @@ front = []
 C = [(6.35, .02, .01, .0), (5.8, .36, .24, -.01), (5.0, .52, .46, .16), (4.2, .52, .53, .25), (3.5, .38, .36, .50), (3.0, .05, .04, .68)]
 front.append(grid("glass", [section(y, w, t, .12, z, 2.2) for y, w, t, z in spline(C)], GLASS, sharp=60))
 
-def duct(y, x, z, hw, hh, s, rake=0.0, n=64):
+def _poly(corners, steps):                             # points along a closed outline, a fixed number per edge
     out = []
-    for i in range(n):
-        a = 2*math.pi*i/n; ca, sa = math.cos(a), math.sin(a)
-        dx = hw*math.copysign(abs(ca)**0.45, ca); dz = hh*math.copysign(abs(sa)**0.45, sa)
-        out.append((s*(x+dx+0.16*dz), y + rake*(dz/hh) - rake*0.45*(dx/hw), z+dz))
+    for (p, q), k in zip(zip(corners, corners[1:] + corners[:1]), steps):
+        out += [(p[0] + (q[0]-p[0])*i/k, p[1] + (q[1]-p[1])*i/k) for i in range(k)]
     return out
+def facet(y, w, top, bot, z):                          # stealth section: flat faces, one hard chine, softly rounded elsewhere
+    pts = _poly([(w, 0), (.42*w, .82*top), (0, top), (-.42*w, .82*top), (-w, 0), (-.72*w, -.92*bot), (0, -bot), (.72*w, -.92*bot)],
+                [18, 6, 6, 18, 14, 10, 10, 14])
+    n = len(pts)
+    for _ in range(3):
+        pts = [p if i in (0, 48) else tuple((pts[i-1][k] + 2*p[k] + pts[(i+1) % n][k])/4 for k in (0, 1)) for i, p in enumerate(pts)]
+    return [(x, y, z + h) for x, h in pts]
+
+# Vagrant-style intakes: a boxy duct standing off the body, raked mouth, flat sides, a sharp shelf on top
+# intakes grown out of the body (as on the F-35): the inner side is buried in the fuselage, the top face runs off it
+# to an outer edge that carries the nose chine aft. Station: y, peak (x, z), outer point (x, z), lower corner (x, z).
+BURIED = .80
+def intake(y, xp, zp, xo, zo, xl, zl, s, rake=0.0, inset=0.0):
+    c = [(xp-.3*inset, zp-inset), (xo-1.6*inset, zo), (xl-inset, zl+inset), (BURIED, zl+inset), (BURIED, zp-inset)]
+    lead = [.0, .38, .10, -.22, -.22]                         # the outer point leads the mouth
+    pts, rk = _poly(c, [16, 14, 14, 6, 10]), _poly([(v, 0) for v in lead], [16, 14, 14, 6, 10])
+    return [(s*x, y + rake*r[0], z) for (x, z), r in zip(pts, rk)]
 for s in (1, -1):
-    mouth = (3.7, 1.14, -.30, .36, .43)
-    D = [mouth, (3.0, 1.17, -.31, .43, .49), (1.9, 1.17, -.31, .45, .49), (0.8, 1.10, -.29, .39, .43), (-0.5, .92, -.22, .20, .24)]
-    rings = [duct(*d, s, rake=0.32*max(0, 1-i/14)) for i, d in enumerate(spline(D, 10))]
-    front.append(grid(f"cheek{s}", rings, SKIN, caps=(False, True)))
-    lip = duct(*mouth, s, .32); inner = duct(3.69, 1.14, -.30, .29, .35, s, .32); back = duct(2.6, 1.08, -.30, .23, .27, s, .1)
-    front.append(grid(f"lip{s}", [lip, inner], TRIM, caps=(False, False)))
-    front.append(grid(f"throat{s}", [inner, back], DARK, caps=(False, True)))
-    bump = []                                               # diverterless intake bump ahead of the lip
-    for i in range(1, 20):
-        t = i/20; y = 5.3 - 1.85*t; r = math.sin(math.pi*t)**1.3
-        bump.append([(s*(0.85 + 0.17*r*math.cos(2*math.pi*j/32)), y, -0.30 + 0.30*r*math.sin(2*math.pi*j/32)) for j in range(32)])
-    front.append(grid(f"bump{s}", bump, SKIN))
-def chine_strip(keys):
+    mouth = (3.7, 1.09, .03, 1.63, -.23, 1.45, -.67)
+    D = [mouth, (3.0, 1.10, .13, 1.67, -.22, 1.50, -.72), (1.9, 1.08, .19, 1.69, -.20, 1.54, -.76),
+         (0.8, 1.05, .20, 1.66, -.18, 1.54, -.77), (-0.85, 1.05, .14, 1.64, -.15, 1.52, -.74), (-2.0, 1.00, .02, 1.34, -.13, 1.16, -.50)]
+    rings = [intake(*d, s, rake=max(0, 1-i/14)) for i, d in enumerate(spline(D, 10))]
+    front.append(grid(f"cheek{s}", rings, SKIN, caps=(False, True), sharp=25))
+    lip = intake(*mouth, s, 1.0); inner = intake(3.69, *mouth[1:], s, 1.0, .06); back = intake(2.5, *mouth[1:], s, .3, .10)
+    front.append(grid(f"lip{s}", [lip, inner], TRIM, caps=(False, False), sharp=25))
+    front.append(grid(f"throat{s}", [inner, back], DARK, caps=(False, True), sharp=25))
+
+def chine_strip(keys, lip=None):
     for s in (1, -1):
         pts = [(s*(k[1]+0.006), k[0], k[4]) for k in keys]
+        if lip: pts.append((s*(lip[0]+0.006), lip[1], lip[2]))
         cu = bpy.data.curves.new("chine", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.012
         sp = cu.splines.new("POLY"); sp.points.add(len(pts)-1)
         for q, c in zip(sp.points, pts): q.co = (*c, 1)
