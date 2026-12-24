@@ -19,9 +19,9 @@ Changes of 2026-12-24 (these replace the Vortex swivel nozzle above):
 - Ifrit weapon bay layout: front, rear and two side bays.
 - Fuselage stretched 4.3 m behind the lift fan (about 18.5 m long) to fit the bays.
 
-## Where it stands (v31)
-v31: wing root is a long flat blend (blister gone), nose gear has a well and two doors, hump creases are set by hand. Committed; next: gear well detail, fin and door edges, cannon port.
-Tail (owner: blended, tight, take notes from the KR-67, trapezoid nozzle flaps): body now widens into the rear deck (two engine humps, valley, pointed centre tail, shelves to the fin roots). v30 fixes what the owner agreed was wrong in v28: nozzle side walls, blunt tips, no hatched patch, booms folded into the walls, new hump hatches. Not yet judged; v24 onward is uncommitted.
+## Where it stands (v32)
+v31: wing root is a long flat blend (blister gone), nose gear has a well and two doors, hump creases are set by hand. v31 committed (09ed7ed). v32 (committed on the owner's request): painted and ribbed gear wells, fin leading edges at wing sweep with angled tips, chevron ends on the belly bay, nose gear and main wheel doors, recessed cannon slot with muzzle; clip and gear checks pass. Still simple: no struts or hydraulics in the wells, side bay door ends are straight. Proposed next, not yet agreed: an untextured in-game test flight.
+Tail (owner: blended, tight, take notes from the KR-67, trapezoid nozzle flaps): body now widens into the rear deck (two engine humps, valley, pointed centre tail, shelves to the fin roots). v30 fixes what the owner agreed was wrong in v28: nozzle side walls, blunt tips, no hatched patch, booms folded into the walls, new hump hatches. Committed in v31.
 Intakes: NO ledge, shelf or mini wing on top (owner has said this twice); v20 and v21 patched the separate duct (owner: gaps and awkward added parts; do it like the F-35). v22 rebuilds the intake as part of the body (owner: construction looks great). v23 tightens the mouth and runs the nose edge into the lip (owner: happy; committed as 936dada). v24 shades body, intakes and doors flat, which removed the nose zigzag and the streaks; carry that into the game export (hard normals).
 Style direction (owner, 2026-12-24): a fine tune, not an overhaul. Modern stealth angles like the F-22, F-35 and KR-67, never F-117 facets; intakes in the Vagrant's sharp style. v16 did the body, nose and intakes (owner: perfect except the intakes). v17 gives the intakes the Vagrant's five-sided mouth and drops the top shelf, which the owner disliked (owner: mouth shape is right, but it looked detached). v18 fairs the ducts into the body; not yet judged. Still to restyle: door edges, fins.
 Payload (agreed 2026-12-24): the Ifrit's loadout table, slightly weaker. Rear bay missiles 2 (AGM-68: 1), outer pylons 1 per wing, 27 mm cannon with 540 rounds. Otherwise as the Ifrit; side bays IRM-S2 only.
@@ -33,10 +33,10 @@ From the game come the lift fan blades (Vortex) and the landing gear (Vagrant).
 
 ### Open items
 0. Planned: make the V fins all-moving like the Ifrit's; then ailerons and flaps. Then an early untextured flight test.
-1. Gear: main wheel wells and doors added in v15 (not yet judged); nose gear got both in v31. the fold motion is our own and untested in game. Copy the Vagrant's suspension values.
-2. Nozzles: no side walls, flaps are plain slabs.
+1. Gear: main wheel wells and doors added in v15 (not yet judged); nose gear got both in v31; painted and ribbed in v32. The fold motion is our own and untested in game. Copy the Vagrant's suspension values.
+2. Nozzles: flaps are plain slabs.
 3. Weapon bays: stores are placed by hand; no racks or hardpoints; reuse of Ifrit bay parts untested.
-4. Jagged stair-step line along each side of the nose (cause not checked).
+4. (Fixed in v24: the jagged line along the nose was smoothed normals; keep flat shading.)
 5. Long bare middle of the body.
 6. No cockpit interior or pilot.
 7. Flat paint only: no UV map, textures or livery. Do these after the shape is final.

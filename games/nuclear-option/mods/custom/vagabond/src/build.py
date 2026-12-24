@@ -71,7 +71,7 @@ for s_ in (1, -1):                                        # outer walls run out 
                             (-5.05, 1.26, .12, .07, -.34, -.03), (-5.45, 1.14, .05, .035, -.12, -.04)]], SKIN, sharp=25)
 
 # V fins (Ifrit angle and outline)
-K = [(-0.35, -3.0, -6.05, 1.3), (2.85, -4.85, -6.2, .3), (3.1, -5.35, -6.12, .1)]
+K = [(-0.35, -2.75, -6.05, 1.3), (2.65, -5.10, -6.20, .3), (3.05, -5.41, -6.06, .1)]
 V = [tuple(a + (b-a)*i/12 for a, b in zip(p, q)) for p, q in zip(K, K[1:]) for i in range(12)] + [K[-1]]
 cant = math.radians(41)
 for s in (1, -1):
@@ -150,13 +150,19 @@ grid("fan_duct", [wall(-0.72), wall(0.55)], INSIDE, caps=(False, False))
 # weapon bays in the Ifrit's layout: front and rear belly bays, one side bay in each intake; doors cut from our skin
 bay_doors, missiles = [], []
 STORE = mat("store", (0.62, 0.63, 0.6), 0.1, 0.45)
-def walls(name, part, depth, skip):
+WELL = mat("well", (0.36, 0.38, 0.33), 0.25, 0.6)                # primer paint inside the gear wells
+def chevron(x0, x1, y, a=.07):                                   # door end with one tooth: straight planes and the edge's y at x
+    mid = (x0+x1)/2
+    pts = [(x0, y), (mid, y+a), (x1, y)]
+    planes = [((p[0], p[1], 0), Vector((q[1]-p[1], p[0]-q[0], 0)).normalized()) for p, q in zip(pts, pts[1:])]
+    return planes, lambda x: y + a*max(0.0, 1 - abs(x - mid)/abs(x1 - mid))
+def walls(name, part, depth, skip, m=INSIDE):
     bm = bmesh.new(); bm.from_mesh(part.data); v, f = [], []
     for e in bm.edges:
         a, b = e.verts[0].co.copy(), e.verts[1].co.copy()
         if len(e.link_faces) != 1 or skip(a, b): continue
         i = len(v); v += [tuple(a), tuple(b), tuple(depth(b)), tuple(depth(a))]; f.append((i, i+1, i+2, i+3))
-    bm.free(); mesh(name, v, f, INSIDE)
+    bm.free(); mesh(name, v, f, m)
 def add_door(d, axis, hinge_value, turn, centre, width):
     pts = [v.co for v in d.data.vertices if abs(v.co[axis]-hinge_value) < 0.012]
     hinge = sum(pts, Vector()) / len(pts); hinge.y = 0
@@ -176,12 +182,13 @@ HALF, CEIL = 0.63, -0.42
 for bay_name, ya, yb in (("front", -2.65, 1.45), ("rear", -6.7, -2.75)):
     for s_ in (1, -1):
         x0, x1 = sorted((0.0, s_*HALF))
-        d = cut([((0, 0, 0), (1, 0, 0)), ((s_*HALF, 0, 0), (1, 0, 0)), ((0, ya, 0), (0, 1, 0)), ((0, yb, 0), (0, 1, 0))],
-                lambda c: x0 < c.x < x1 and ya < c.y < yb and c.z < -0.3, f"bay_door_{bay_name}{s_}")
+        (pa, fa), (pb, fb) = chevron(0, s_*HALF, ya), chevron(0, s_*HALF, yb)
+        d = cut([((0, 0, 0), (1, 0, 0)), ((s_*HALF, 0, 0), (1, 0, 0))] + pa + pb,
+                lambda c: x0 < c.x < x1 and fa(c.x) < c.y < fb(c.x) and c.z < -0.3, f"bay_door_{bay_name}{s_}")
         walls(f"fan_duct_bay_{bay_name}{s_}", d, lambda p: Vector((p.x, p.y, CEIL)),
               lambda a, b: abs(a.x) < 1e-3 and abs(b.x) < 1e-3)
         add_door(d, 0, s_*HALF, s_*-92, s_*HALF/2, HALF)
-    mesh(f"fan_duct_bay_roof_{bay_name}", [(-HALF, ya, CEIL), (HALF, ya, CEIL), (HALF, yb, CEIL), (-HALF, yb, CEIL)], [(0, 1, 2, 3)], INSIDE)
+    mesh(f"fan_duct_bay_roof_{bay_name}", [(-HALF, ya, CEIL), (HALF, ya, CEIL), (HALF, yb+.07, CEIL), (-HALF, yb+.07, CEIL)], [(0, 1, 2, 3)], INSIDE)
     key, dy, dz = ("rack_front", -0.77, -0.68) if bay_name == "front" else ("rack_rear", -4.97, -0.60)
     missiles += rack(f"missile_{bay_name}", key, (0, dy, dz))
 ya, yb, zl, zm, zh = -2.4, 1.3, -0.70, -0.52, -0.34
@@ -215,24 +222,38 @@ port = [tree(body), tree(scene.collection.objects["cheek1"])]
 def on_top(x, y):
     hits = [h for h in (t.ray_cast(Vector((x, y, 5)), Vector((0, 0, -1)))[0] for t in port) if h]
     return max(hits, key=lambda h: h.z) + Vector((0, 0, 0.005))
-cu = bpy.data.curves.new("gunport", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.045; cu.use_fill_caps = True
-sp = cu.splines.new("POLY"); sp.points.add(8)
-for i, q in enumerate(sp.points): q.co = (*on_top(1.22, 0.9 - 0.07*i), 1); q.radius = math.sin(math.pi*(i + 0.6)/9.2)
-cu.materials.append(DARK); scene.collection.objects.link(bpy.data.objects.new("gunport", cu))
+GUN = [(1.22, 1.18), (1.31, .95), (1.31, .38), (1.22, .15), (1.13, .38), (1.13, .95)]        # (x, y) outline
+def in_gun(c):
+    inside = False
+    for (ax, ay), (bx, by) in zip(GUN, GUN[1:] + GUN[:1]):
+        if (ay > c.y) != (by > c.y) and c.x < ax + (bx-ax)*(c.y-ay)/(by-ay): inside = not inside
+    return inside
+rim = [on_top(ax + (bx-ax)*i/8, ay + (by-ay)*i/8) - Vector((0, 0, .004)) for (ax, ay), (bx, by) in zip(GUN, GUN[1:] + GUN[:1]) for i in range(8)]
+planes = [((ax, ay, 0), Vector((by-ay, ax-bx, 0)).normalized()) for (ax, ay), (bx, by) in zip(GUN, GUN[1:] + GUN[:1])]
+for skin_part in (body, scene.collection.objects["cheek1"]):
+    cut(planes, lambda c: c.z > -.05 and in_gun(c), None, skin_part)
+floor = [p - Vector((0, 0, .11)) for p in rim]; n = len(rim)
+mesh("gun_slot", [tuple(p) for p in rim + floor], [(i, (i+1) % n, (i+1) % n + n, i+n) for i in range(n)] + [tuple(range(n, 2*n))], INSIDE)
+mz = on_top_z = min(p.z for p in rim) - .06
+grid("gun_muzzle", [[(1.22 + .032*math.cos(math.pi*i/8), y, mz + .032*math.sin(math.pi*i/8)) for i in range(16)] for y in (.2, .72)], METAL)
 
 # main wheel wells in the wing roots: one door each, hinged on its outboard edge, open while the gear is down
 well_doors = []
 WX0, WX1, WY0, WY1 = 1.22, 2.02, -5.68, -3.38
 for i, s_ in enumerate((1, -1)):
     x0, x1 = sorted((s_*WX0, s_*WX1))
-    box_planes = [((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0)), ((0, WY0, 0), (0, 1, 0)), ((0, WY1, 0), (0, 1, 0))]
-    within = lambda c: x0 < c.x < x1 and WY0 < c.y < WY1
+    (pa, fa), (pb, fb) = chevron(s_*WX0, s_*WX1, WY0, .08), chevron(s_*WX0, s_*WX1, WY1, .08)
+    box_planes = [((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0))] + pa + pb
+    within = lambda c: x0 < c.x < x1 and fa(c.x) < c.y < fb(c.x)
     cut(box_planes, within, None, scene.collection.objects[f"boom{s_}"])          # boom skin buried in the wing root
     d = cut(box_planes, lambda c: within(c) and c.z < -0.14, f"well_door{s_}", wings[i])
     top = tree(wings[i])
     def ceil(p): return Vector((p.x, p.y, max(p.z, top.ray_cast(Vector((p.x, p.y, 3)), Vector((0, 0, -1)))[0].z - 0.004)))
-    walls(f"fan_duct_bay_well{s_}", d, ceil, lambda a, b: False)
-    mesh(f"fan_duct_bay_wellroof{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], INSIDE)
+    walls(f"fan_duct_bay_well{s_}", d, ceil, lambda a, b: False, WELL)
+    mesh(f"fan_duct_bay_wellroof{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], WELL)
+    for k, yy in enumerate((-5.25, -4.55)):                     # roof ribs, clear of the folded wheel
+        line = [ceil(Vector((s_*(WX0 + .03 + (WX1-WX0-.06)*j/8), yy, -9))) for j in range(9)]
+        grid(f"fan_duct_bay_wellrib{s_}_{k}", [[(p.x, p.y-.015, p.z-.001), (p.x, p.y+.015, p.z-.001), (p.x, p.y+.015, p.z-.022), (p.x, p.y-.015, p.z-.022)] for p in line], WELL, sharp=25)
     edge_ = [v.co for v in d.data.vertices if abs(v.co.x - s_*WX1) < 0.02]
     hinge = sum(edge_, Vector()) / len(edge_); hinge.y = 0
     for v in d.data.vertices: v.co.x = s_*(WX0+WX1)/2 + (v.co.x - s_*(WX0+WX1)/2)*0.97        # panel gap
@@ -242,11 +263,14 @@ for i, s_ in enumerate((1, -1)):
 NW, NY0, NY1, NCEIL = .24, 3.12, 4.94, -.16
 for s_ in (1, -1):
     x0, x1 = sorted((0, s_*NW))
-    planes = [((0, 0, 0), (1, 0, 0)), ((s_*NW, 0, 0), (1, 0, 0)), ((0, NY0, 0), (0, 1, 0)), ((0, NY1, 0), (0, 1, 0))]
-    d = cut(planes, lambda c: x0 < c.x < x1 and NY0 < c.y < NY1 and c.z < -.5, f"well_door_nose{s_}")
+    (pa, fa), (pb, fb) = chevron(0, s_*NW, NY0), chevron(0, s_*NW, NY1)
+    planes = [((0, 0, 0), (1, 0, 0)), ((s_*NW, 0, 0), (1, 0, 0))] + pa + pb
+    d = cut(planes, lambda c: x0 < c.x < x1 and fa(c.x) < c.y < fb(c.x) and c.z < -.5, f"well_door_nose{s_}")
     def ceil(p): return Vector((p.x, p.y, NCEIL))
-    walls(f"fan_duct_bay_wellnose{s_}", d, ceil, lambda a, b: abs(a.x) < 1e-3 and abs(b.x) < 1e-3)
-    mesh(f"fan_duct_bay_wellnoseroof{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], INSIDE)
+    walls(f"fan_duct_bay_wellnose{s_}", d, ceil, lambda a, b: abs(a.x) < 1e-3 and abs(b.x) < 1e-3, WELL)
+    mesh(f"fan_duct_bay_wellnoseroof{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], WELL)
+    for k, yy in enumerate((3.5, 4.1, 4.65)):
+        grid(f"fan_duct_bay_wellnoserib{s_}_{k}", [[(x, yy-.015, NCEIL-.001), (x, yy+.015, NCEIL-.001), (x, yy+.015, NCEIL-.025), (x, yy-.015, NCEIL-.025)] for x in (s_*.005, s_*(NW-.02))], WELL, sharp=25)
     edge_ = [v.co for v in d.data.vertices if abs(v.co.x - s_*NW) < 0.012]
     hinge = sum(edge_, Vector()) / len(edge_); hinge.y = 0
     for v in d.data.vertices: v.co.x *= 0.97                               # panel gap at the hinge only: the doors meet in the middle
