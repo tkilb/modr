@@ -12,11 +12,12 @@ using UnityEngine.Rendering;
 
 public static class VagabondMod
 {
-    private const string Key = "vagabond", Name = "FS-53 Vagabond", Code = "FS-53", Version = "0.2.2";
+    private const string Key = "vagabond", Name = "FS-53 Vagabond", Code = "FS-53", Version = "0.3.1";
     private const string Folder = "Assets/Blueprinter/Mods/Vagabond";
     private const string Game = "Assets/Blueprinter/_donotship";
     private const string StockDefinition = Game + "/MonoBehaviour/VTOLTrainer1_PLACEHOLDER.asset";
     private const string StockPrefab = Game + "/GameObject/VTOLTrainer1_PLACEHOLDER.prefab";
+    private const string CanopyPrefab = Game + "/GameObject/SmallFighter1_PLACEHOLDER.prefab";     // the Vortex
 
     private const string MeshFile = "Git/modr/games/nuclear-option/mods/custom/vagabond/plugin/vagabond.mesh";
 
@@ -76,6 +77,8 @@ public static class VagabondMod
     // cockpit inside and pylons stay, and so do hit boxes and flight model.
     private static int Dress(GameObject aircraft)
     {
+        SingleSeat(aircraft.transform);
+
         var keep = new Regex("gear_|wheel|_int(_|$)|tacscreen|throttle|joystick|wingPylon|pylon_fuselage");
         var hidden = 0;
         foreach (var renderer in aircraft.GetComponentsInChildren<Renderer>(true))
@@ -127,6 +130,38 @@ public static class VagabondMod
             return groups;
         }
     }
+
+    // One seat: the Vagrant's back seat, its crew member and rear canopy are switched off, and the front canopy
+    // becomes the Vortex's. The Vortex parts take the place of the Vagrant's front ones, so they hang on its hinge.
+    private static void SingleSeat(Transform aircraft)
+    {
+        Child(aircraft, "cockpit_R/WSO").gameObject.SetActive(false);
+        Child(aircraft, "cockpit_R/canopyHinge_R").gameObject.SetActive(false);
+        Child(aircraft, "cockpit_R/cockpit_R_int_simple").gameObject.SetActive(false);   // stood up through the spine
+
+        var frame = Child(aircraft, "cockpit_R/cockpit_F/canopyHinge_F1/canopyHinge_F2/canopyFrame_F");
+        var vortex = Child(Load<GameObject>(CanopyPrefab).transform, "liftFan/cockpit/canopyHinge/canopyFrame");
+        Wear(frame, vortex);
+        Wear(Child(frame, "canopy_F"), Child(vortex, "canopy"));
+        Wear(Child(frame, "canopy_F_int"), Child(vortex, "canopy_int"));
+        Wear(Child(frame, "canopyFrame_F_int"), Child(vortex, "canopyFrame_int"));
+        Wear(Child(frame, "canopyFrame_F_int_simple"), Child(vortex, "canopyFrame_int"));
+        frame.GetComponent<MeshCollider>().sharedMesh = vortex.GetComponent<MeshCollider>().sharedMesh;
+
+        // the Vortex's place for it (0, 0.05, 4.63), seated on our nose as src/front.py does: up by the model's
+        // lift (0.22, src/poc_mesh.py), down and tipped nose first by CANOPY_DROP and CANOPY_TILT
+        frame.SetPositionAndRotation(aircraft.TransformPoint(new Vector3(0f, 0.061f, 4.63f)),
+            aircraft.rotation * Quaternion.Euler(0.97f, 0f, 0f));
+    }
+
+    private static void Wear(Transform part, Transform from)
+    {
+        part.GetComponent<MeshFilter>().sharedMesh = from.GetComponent<MeshFilter>().sharedMesh;
+        part.GetComponent<MeshRenderer>().sharedMaterials = from.GetComponent<MeshRenderer>().sharedMaterials;
+    }
+
+    private static Transform Child(Transform parent, string path) =>
+        parent.Find(path) ?? throw new MissingReferenceException($"{parent.name} has no {path}");
 
     // The cockpit screen and HUD find the thrust nozzles by aircraft name ("sourceName" on NozzleGauge), so the
     // Vagrant's displays find nothing on a renamed copy and fail every frame. The Vagabond gets its own.

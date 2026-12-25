@@ -7,9 +7,13 @@ def section(y, w, top, bot, z, pu=1.7, pl=2.2, n=48):
         c = -math.cos(math.pi*i/n); pts.append((w*c, y, z - bot*max(0, 1-abs(c)**pl)**0.7))
     return pts
 front = []
-# one-piece bubble canopy, sunk into the nose: (y, half width, height, base z)
-C = [(6.35, .02, .01, .0), (5.8, .36, .24, -.01), (5.0, .52, .46, .16), (4.2, .52, .53, .25), (3.5, .38, .36, .50), (3.0, .05, .04, .68)]
-front.append(grid("glass", [section(y, w, t, .12, z, 2.2) for y, w, t, z in spline(C)], GLASS, sharp=60))
+# The canopy is the Vortex's own, single seat. It is in `core`, so it is left out of the in-game mesh: there the
+# game supplies it (unity/Editor/VagabondMod.cs, which places it to match). Lowered and tipped to seat on our nose.
+CANOPY_DROP, CANOPY_TILT, CANOPY_AT = .211, .017, 4.76        # drop at y = CANOPY_AT, extra drop per metre forward
+for p in stock("smallfighter1"):
+    if p["name"] in ("canopy", "canopyFrame"):
+        v = [(x, y, z - CANOPY_DROP - CANOPY_TILT*(y - CANOPY_AT)) for x, y, z in p["v"]]
+        core[p["name"]] = mesh(p["name"], v, p["f"], GLASS if p["name"] == "canopy" else TRIM)
 
 def _poly(corners, steps):                             # points along a closed outline, a fixed number per edge
     out = []

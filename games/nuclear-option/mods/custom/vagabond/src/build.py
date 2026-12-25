@@ -143,6 +143,31 @@ for s_ in (1, -1):
         for v in ring:
             if abs(v.co.x) > BURIED: v.co.x = s_*(BURIED + (abs(v.co.x)-BURIED) * (limit-BURIED) / (width-BURIED))
 
+# the tail (owner, 2026-12-25): the engines sit TAIL_DROP lower with the top sloping down to them, and the belly sweeps
+# up to meet them, so no flat face is left under the nozzles. Final coordinates. The engines only come down behind the
+# rear weapon bay: its missiles lie right beside the ducts.
+TAIL_DROP, DROP_Y0, DROP_Y1 = .25, -5.7, -7.1
+RISE_Y0, TAIL_END, AXIS = -6.1, -7.29, -.12                     # the belly starts up at RISE_Y0; below AXIS counts as belly
+FLUSH = ZC - HH - .03 - TAIL_DROP                               # the lowered nozzles' lower edge
+def tail_drop(y):
+    t = max(0.0, min(1.0, (DROP_Y0 - y) / (DROP_Y0 - DROP_Y1))); return TAIL_DROP * t*t*(3 - 2*t)
+def old_belly(y): return belly(max(y + SL, BELLY[0][0]))
+def tail_point(c, hull):
+    if hull and c.z < AXIS:                                     # squeeze the lower half between the axis and the new belly line
+        old = old_belly(c.y); t = max(0.0, min(1.0, (RISE_Y0 - c.y) / (RISE_Y0 - TAIL_END)))
+        new, axis = old + (FLUSH - old_belly(TAIL_END)) * t**1.6, AXIS - tail_drop(c.y)
+        return Vector((c.x, c.y, axis + (c.z - AXIS) * (axis - new) / (AXIS - old)))
+    return Vector((c.x, c.y, c.z - tail_drop(c.y)))
+for o in scene.collection.objects:
+    hull = o.name in ("body", "body_deck") or o.name.startswith("boom")
+    if o.type != "MESH" or not (hull or o.name.startswith(("nacelle", "liner", "fan_duct_throat", "flap", "wall_"))): continue
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    for i in range(12):                                        # more cross-sections, so the slopes read as curves
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], plane_co=(0, DROP_Y0 - i*.13, 0), plane_no=(0, 1, 0))
+    for v in bm.verts: v.co = tail_point(v.co, hull)
+    bm.to_mesh(o.data); bm.free()
+flaps = [(o, Vector((h.x, h.y, h.z - tail_drop(h.y))), d) for o, h, d in flaps]
+
 # openings cut from the body skin
 def cut(planes, inside, keep_as=None, obj=None):
     obj = obj or body
@@ -235,20 +260,28 @@ def missile(name, x, y, z, key="scythe"):
 def rack(name, key, at):                              # a game rack with its missiles; its own origin is the mount point
     return [mesh(f"{name}_{i}", [tuple(Vector(q) + Vector(at)) for q in p["v"]], p["f"], STORE) for i, p in enumerate(stock(key))]
 HALF, CEIL = 0.63, -0.42
-for bay_name, ya, yb in (("front", -2.65, 1.45), ("rear", -6.7, -2.75)):
+for bay_name, ya, yb in (("front", -2.40, 1.444), ("rear", -6.25, -2.50)):
     for s_ in (1, -1):
         x0, x1 = sorted((0.0, s_*HALF))
         point = math.tan(math.radians(30)) * HALF/2           # the rear bay's ends point outwards, like the gear doors
         rear_end = -point if bay_name == "rear" else point    # the front bay's back edge runs parallel to the rear bay's front
-        front_end = point if bay_name == "rear" else .07
-        (pa, fa), (pb, fb) = chevron(0, s_*HALF, ya, rear_end), chevron(0, s_*HALF, yb, front_end)
+        front_end = point                                     # the front bay's front edge runs parallel to the fan doors'
+        (pa, fa) = chevron(0, s_*HALF, ya, rear_end)
+        # the front bay's front edge copies the fan doors' tooth, a little wider than the bay, so the gap stays even
+        (pb, fb) = chevron(0, s_*W, yb, FAN_TOOTH) if bay_name == "front" else chevron(0, s_*HALF, yb, front_end)
         d = cut([((0, 0, 0), (1, 0, 0)), ((s_*HALF, 0, 0), (1, 0, 0))] + pa + pb,
                 lambda c: x0 < c.x < x1 and fa(c.x) < c.y < fb(c.x) and c.z < -0.3, f"bay_door_{bay_name}{s_}")
         walls(f"fan_duct_bay_{bay_name}{s_}", d, lambda p: Vector((p.x, p.y, CEIL)),
               lambda a, b: abs(a.x) < 1e-3 and abs(b.x) < 1e-3)
         add_door(d, 0, s_*HALF, s_*-92, s_*HALF/2, HALF)
-    mesh(f"fan_duct_bay_roof_{bay_name}", [(-HALF, ya+min(0, rear_end), CEIL), (HALF, ya+min(0, rear_end), CEIL), (HALF, yb+front_end, CEIL), (-HALF, yb+front_end, CEIL)], [(0, 1, 2, 3)], INSIDE)
-    key, dy, dz = ("rack_front", -0.77, -0.68) if bay_name == "front" else ("rack_rear", -4.97, -0.60)
+    back, front = ya+min(0, rear_end), yb+front_end
+    edge_f = [(HALF, front), (-HALF, front)]
+    if bay_name == "front":                                   # the roof follows the teeth here: straight across, it would reach into the fan duct
+        _, edge = chevron(0, W, yb, FAN_TOOTH)
+        edge_f = [(x, edge(abs(x)) if x else yb) for x in (HALF, W/2, 0, -W/2, -HALF)]
+    roof = [(x, y, CEIL) for x, y in [(-HALF, back), (HALF, back)] + edge_f]
+    mesh(f"fan_duct_bay_roof_{bay_name}", roof, [tuple(range(len(roof)))], INSIDE)
+    key, dy, dz = ("rack_front", -0.62, -0.68) if bay_name == "front" else ("rack_rear", -4.55, -0.60)
     missiles += rack(f"missile_{bay_name}", key, (0, dy, dz))
 ya, yb, zl, zm, zh = -2.4, 1.3, -0.70, -0.52, -0.34
 SIDE_TOOTH = math.tan(math.radians(30)) * (zh-zm)/2          # each side door's ends point outwards too
@@ -359,7 +392,7 @@ for i, s_ in enumerate((1, -1)):
     well_doors.append((d, hinge, -s_*104))
 
 # nose gear well: one long door a side, hinged on its outer edge, open while the gear is down
-NW, NY0, NY1, NCEIL = .21, 3.14, 4.76, -.16
+NW, NY0, NY1, NCEIL = .21, 3.174, 4.76, -.16
 for s_ in (1, -1):
     x0, x1 = sorted((0, s_*NW))
     point = TOOTH * NW
@@ -375,6 +408,9 @@ for s_ in (1, -1):
         mesh(f"fan_duct_bay_wellnoseroof{part}{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], WELL)
         edge_ = [v.co for v in d.data.vertices if abs(v.co.x - s_*NW) < 0.012]
         hinge = sum(edge_, Vector()) / len(edge_); hinge.y = 0
+        # the hinge line sits a little inboard of and above the skin edge, like an offset hinge, so that the open door's
+        # edge ends up just inside the belly: otherwise it shows daylight where the belly curves up to the nose
+        hinge.x, hinge.z = s_*.191, hinge.z + .006
         for v in d.data.vertices: v.co.x *= 0.97                           # panel gap at the hinge only: the doors meet in the middle
         well_doors.append((d, hinge, -s_*98))
     for k, yy in enumerate((3.5, 4.1, 4.65)):
