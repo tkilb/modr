@@ -1,7 +1,7 @@
-# Vagabond: state (2026-12-24)
+# FS-53 Vagabond: state (2026-12-24)
 
 ## Goal
-A rank 4 aircraft mod for Nuclear Option. Working name was "Super Vagrant"; now **Vagabond**.
+A rank 4 aircraft mod for Nuclear Option. Working name was "Super Vagrant"; now **FS-53 Vagabond**.
 Futuristic VTOL. The owner does not use Blender: all modelling is scripted, reviewed through renders.
 
 ## Design decisions (current; later ones replaced earlier ones)
@@ -21,6 +21,11 @@ Changes of 2026-12-24 (these replace the Vortex swivel nozzle above):
 - Fuselage stretched 2.6 m behind the lift fan (about 17 m long) to fit the bays. It was 4.3 m (about 18.5 m), then shortened to look better.
 
 ## Where it stands (v37)
+First separate aircraft entry (2026-12-24; 0.1.0 listed, bought and spawned in game, but the nozzle gauges errored every frame; 0.1.1 gave it its own screen, HUD and parameters; with no paint schemes its Fly button failed, so 0.1.2 carries a flat grey scheme per faction and spawns as FS-53 in grey, with no in-game errors beyond the game's own boot-title one; the cockpit screens are blank and the nozzle readout stays at 0, unlike the VT-7: the owner deferred this and will use the Vortex cockpit later. 0.2.0 then puts our model on it (from `plugin/vagabond.mesh`, so run `./build.sh` first; URP Lit materials, Vagrant airframe renderers off). In 0.2.0 the model was never saved into the prefab, so only the airframe vanished; 0.2.1 fixes that and shows our model (with inside-out parts, a missing intake housing and a stray box, fixed in 0.2.2, which the owner reports looks fixed in game) in the hangar as its own FS-53, the stock VT-7 unchanged. Still to do: gear and weapon positions, cockpit, paint, VTOL): `unity/Editor/VagabondMod.cs` copies the VT-7 Vagrant as "FS-53 Vagabond" (same model, stats and cost) and builds `~/.local/share/unity/nuclear-option/build/FS-53 Vagabond_0.2.2.nobp`. Build: copy `unity/Editor/*.cs` into the project, run `-executeMethod VagabondSetup.BuildMod`. It needs the Blueprinter plugin in the game.
+Blueprinter tooling (2026-12-24), outside the repo in `~/.local/share/unity/nuclear-option/` (owner: nothing in the root of home): `rip/` (AssetRipper 2.0.0 export, 5.7 GB), `NOBlueprinter-Editor/` (package source), `project/Blueprinter-Editor-0.35/` (Unity project, set up: 16 aircraft indexed, `_donotship` built). Editor 6000.3.28f1 in `~/.local/share/unity/editors/`, via the `unity` CLI. Setup steps are scripted in `unity/Editor/VagabondSetup.cs` (copy into the project's `Assets/Editor/`; run without `-quit`, see its header). Installed game: 0.35.4.
+Next (owner, 2026-12-24): finish the outer shell before gear, weapon points, hit boxes and textures; start with the segmented hood nozzles (show the mockup with two and three segments).
+Earlier plan (owner, 2026-12-24): a separate "FS-53 Vagabond" aircraft entry through the Blueprinter Editor; no VTOL work yet. First a renamed, unchanged Vagrant in the hangar, then our model, then gear and weapon points. The owner allowed AssetRipper and the editor's game-assembly import for this project only (an exception to the repo's DLL rule); do not read the exported code. Linux support of the editor is unverified.
+In-game proof of concept (2026-12-24, flown: no crash, our model in dark grey with the Vagrant airframe hidden; weapons and gear still sit where the Vagrant has them): `plugin/` draws the model over every VT-7 Vagrant; flight model, hit boxes, gear and weapons stay the Vagrant's. The owner chose this over Blueprinter for now. `./build.sh` writes `plugin/vagabond.mesh` (`src/poc_mesh.py`), `dotnet build plugin/Source -c Release` builds the DLL; deploy by linking `plugin/` into `BepInEx/plugins/`. Not `modr apply`: it would also deploy every other enabled mod.
 v37 (not committed): the lift fan duct's top rim showed through the deck beside the top door (owner spotted it). The rim now follows 6 cm under the skin, and the clip check covers the fan and duct against the body and fan doors when shut: 0 hits.
 
 v36 (not committed, awaiting the owner's verdict): the lift fan doors (top and belly) and the side weapon bay doors have saw-tooth ends at 30 degrees (owner asked). The fan doors' ends both point forwards, because the front weapon bay is right behind them. Clip check: 0 hits.

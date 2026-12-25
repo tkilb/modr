@@ -7,3 +7,5 @@ __pycache__/
 *.blend1
 *.fbx
 *.log
+plugin/*.dll
+plugin/*.mesh

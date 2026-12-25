@@ -526,4 +526,5 @@ for (a, b), v in hits.items():
 print("CLIP hits:", len(hits))
 
 exec(open(os.path.join(SRC, "gear_fit.py")).read())
+exec(open(os.path.join(SRC, "poc_mesh.py")).read())
 exec(open(os.path.join(SRC, "wire.py" if os.environ.get("WIRE") else "renders.py")).read())

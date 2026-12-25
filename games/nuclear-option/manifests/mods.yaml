@@ -104,7 +104,7 @@ mods:
     enabled: true
     description: "Loops the main menu music"
   vagabond:
-    name: "Vagabond"
+    name: "FS-53 Vagabond"
     source: custom
     package_id: vagabond
     multiplayer_safe: false

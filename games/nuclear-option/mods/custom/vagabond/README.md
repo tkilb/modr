@@ -1,7 +1,8 @@
-# Vagabond
+# FS-53 Vagabond
 
 A rank 4 VTOL aircraft mod for [Nuclear Option](https://store.steampowered.com/app/2168680/), in progress.
-So far this is a look model in Blender; it is not in the game yet.
+The model is built in Blender and unfinished. In game it is its own aircraft that still uses the VT-7
+Vagrant's gear, weapon positions, cockpit and flight model, with no VTOL yet (see `STATE.md`).
 
 ![overview](docs/overview.jpg)
 
