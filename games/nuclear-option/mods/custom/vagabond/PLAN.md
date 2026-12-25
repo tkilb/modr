@@ -18,21 +18,28 @@ missiles moved 42 cm forward and the front ones 15 cm, with the bay doors. **The
 the aircraft is the last resort if space runs out again. Clip check 0 hits and no missile overlaps with the doors shut;
 missiles dropping past the door edges is not checked.
 
-### Segmented hood nozzles
-Status: mocked up, not started in the model. The owner has not yet judged the mockup.
+### Lobster-tail hoods (built 2026-12-25, owner: "love the motion and mechanics", now refining)
+Owner chose these ("B") after trying flaps, a segmented hood and twin swivel ducts.
 
-- Rear nozzles tilt 0° to 95° (straight back to just past straight down) and stay there while the tilt control runs on.
-- The flat flaps are replaced by a segmented hood. The owner found flaps pushed further unconvincing.
+- **Open:** a thin dark slot shows under each nozzle, between it and the belly; close it next (not yet agreed).
+- Not checked: that a full-size engine (about 0.8 m across) fits forward of the nozzle, clear of the rear bay.
+- Three nested ceramic-composite plates per engine slide round an arc about the exit's lower edge, stowed inside the
+  nozzle. They curl to 95° for VTOL and do nothing else.
+- Vectoring: a trapezoid flap (after the KR-67) on the top and bottom of each exit, hinged, tilting 25° together. **No telescoping**
+  (owner: it looked odd and parts seemed to appear from nowhere). The thrust figure stays at 20° (placeholder).
+- The exits are 0.70 m wide and 0.34 m tall, an estimate for F414-class engines (owner: too tall and wide to be convincing), with the centre wall and fairings closed in around them. The
+  flaps pinch 9° toward each other as the throttle comes up.
+- Into VTOL the flaps level, the bottom one folds down, and the hood comes out.
+- **Keep the two bright vertical vanes in each exit** (owner: they make the engine look unique).
+- 95° is the limit for the rear nozzles (owner), so reverse stays with the lift fan. Owner wants more of the VTOL force
+  on the fan; the split depends on the game's centre of gravity (about 60% discussed).
+- Clip check 0 hits: VTOL sweep, vectoring at any tilt with the engines opposed, and pinch.
+- In game: three plate rotations and two flaps per engine, driven by tilt and pitch/roll input; not started.
+- One fairing per side (`FAIR` in `src/build.py`) carries the V fin roots aft.
 - The lift fan exhaust points straight down whenever it is open, and angles 20° forward (110°) only to go backwards.
   Its louvre vanes are built (v35: `vanes`, `REVERSE` in `src/build.py`); the owner has not yet judged them.
-
-Mockup: `tools/nozzle_mockup.py` (two segments, on `docs/vagabond.blend`, does not save the model):
-`blender -b docs/vagabond.blend --python-exit-code 1 --python tools/nozzle_mockup.py`, renders in `out/mockup/`.
-
-1. Owner judges the mockup; try three segments for a smoother bend.
-2. Trim the corner of the first segment that shows underneath at 95°. Judge the step between segments when stowed.
-3. Move the hood into `src/build.py`, with side walls thick enough to export, and clip check the whole sweep,
-   including segment against segment and against the nacelle.
+- Earlier versions are only in `out/mockup/` on the desktop (`out/` is not in git), as are the renders and the
+  nozzle animation.
 
 For the test flight later:
 - Unknown: whether the Vagrant's `DuctedThrustSystem` per-swivel `swivelDegrees` is a hard stop or a scale (rear at 95°, fan at 110°).
