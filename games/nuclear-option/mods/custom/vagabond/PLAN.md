@@ -1,6 +1,8 @@
 # Plan: move the intake fairing's tail out of the main wheel wells (2026-12-24)
 
-Status: proposed, not started.
+Status: built as v33, not committed; the owner has not judged the shape yet. Done in `src/build.py` (not `front.py`),
+and the taper is an S-curve starting just behind the side bays so that they do not move. The wheel doors stay shaped
+(owner: looks cooler), trimmed only as far as needed with a little spare room.
 
 ## Problem
 The rear end of each intake fairing (`cheek1`, `cheek-1`) covers the front inboard corner of the main wheel well.
@@ -46,7 +48,7 @@ The fold path, the gear position and the intake mouth stay as they are.
 
 # Next: segmented hood nozzles and 20° reverse on the lift fan (2026-12-24)
 
-Status: discussed and mocked up, not started. Starts after the fairing plan above.
+Status: step 4 (lift fan vanes) built as v35, not yet judged. The hood nozzles are mocked up, not started in the model.
 
 ## Goal
 - Rear nozzles tilt 0° to 95° (straight back to just past straight down) and stay there while the tilt control runs on.
@@ -63,7 +65,7 @@ The owner has not yet judged it.
 2. Trim the corner of the first segment that shows underneath at 95°. Judge the step between segments when stowed.
 3. Move the hood into `src/build.py`, with side walls thick enough to export, and clip check the whole sweep,
    including segment against segment and against the nacelle.
-4. Add louvre vanes to the bottom of the lift fan duct.
+4. Add louvre vanes to the bottom of the lift fan duct. Done in v35 (`vanes`, `REVERSE` in `src/build.py`).
 5. Untextured test flight for the angles.
 
 ## Not yet known
