@@ -79,8 +79,8 @@ for s in (1, -1):
 core_wings = True
 exec(open(os.path.join(SRC, "wing.py")).read())
 
-# a square nacelle per engine; the hoods, lips and splitters are added after the tail is shaped
-NX, HW, ZC, HH, YH = 0.57, 0.35, -0.12, 0.17, -4.7      # exit: half width, centre, half height, station
+# a square nacelle per engine; the lobster plates and vane are added after the tail is shaped
+NX, HW, ZC, HH, YH = 0.57, 0.28, -0.12, 0.15, -4.7      # exit: half width, centre, half height, station
 RAISE = .08                                             # the exit sits this far above the engine's own axis
 def box(y, x, hw, hh, p, n=64, dz=0):
     out = []
@@ -155,19 +155,19 @@ for s_ in (1, -1):
     o = grid(f"boom{s_}", [fair_ring(k, s_) for k in spline(FAIR, 8)], SKIN, sharp=25)
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
 
-# lobster-tail hoods (owner, 2026-12-25), in final coordinates. Three nested composite plates slide round an arc about
-# the exit's lower edge: stowed inside the nozzle, curled to HOOD_DEG for VTOL. For vectoring, saw-toothed wedge
-# trapezoid flaps are hinged on the exit's top and bottom edges and only tilt (owner: telescoping looked odd). For
-# VTOL the bottom one folds down on its hinge. Splitters tie top to bottom.
-STEEL = mat("splitter steel", (.45, .45, .47), 1.0, .3)
+# lobster nozzle (owner, 2026-12-25), in final coordinates. Top and bottom each have a fixed lip just aft of the exit
+# with composite plates nested outside it, small at the root to large at the tip, so nothing stowed is in the exhaust.
+# The top plates curl down for pitch down and VTOL, the bottom ones curl up for pitch up, and one double-wedge vane
+# across the middle of each exit tilts with them. No flaps and no upright vanes.
+STEEL = mat("vane steel", (.45, .45, .47), 1.0, .3)
 CMC = [mat("cmc dark", (.11, .095, .085), .5, .55), mat("cmc light", (.19, .165, .14), .5, .55)]
-HOOD_DEG, SPAN, TEETH, TV_DEG = 100, math.radians(34), math.radians(5), 20          # sweep, arc covered by each plate, vectoring either way
-PADDLE_DEG = 25                           # flap tilt at full vectoring
-PINCH_DEG, MAX_TILT = 9, 28               # the same at full throttle, and the two combined
+ARC, TEETH, TV_DEG = math.radians(28), math.radians(3), 20     # arc per plate, saw tooth depth, vectoring either way
+LEAD = math.radians(6)                    # the fixed lips reach this far forward, to close the gap at the exit
+VTOL_DEG, PITCH_DEG, PINCH_DEG = 72, 30, 16                    # tip plate curl: VTOL, full vectoring, full throttle
+VANE_DEG = 15
 EXIT_Y, EXIT_Z = S(YH), ZC + RAISE - tail_drop(S(YH))
 PIVOT = Vector((0, EXIT_Y, EXIT_Z - HH))
-TOP_PIVOT = PIVOT + Vector((0, -.012, 2*HH + .008))
-LIP_PIVOT = PIVOT + Vector((0, -.014, -.013))
+LOW_PIVOT = PIVOT + Vector((0, 0, 2*HH))                      # the bottom plates swing about the exit's top edge
 bm = bmesh.new(); bm.from_mesh(body.data)                  # the body's aft wall ran across both nozzles: open it
 for co, no in [((x, 0, 0), (1, 0, 0)) for s_ in (1, -1) for x in (s_*(NX - HW), s_*(NX + HW))] + [((0, 0, EXIT_Z + HH), (0, 0, 1))]:
     wall_ = [f for f in bm.faces if abs(f.calc_center_median().y - (EXIT_Y + .25)) < .03 and abs(f.normal.y) > .99]
@@ -176,7 +176,9 @@ for co, no in [((x, 0, 0), (1, 0, 0)) for s_ in (1, -1) for x in (s_*(NX - HW), 
 gone = [f for f in bm.faces if abs(f.calc_center_median().y - (EXIT_Y + .25)) < .03 and abs(f.normal.y) > .99
         and abs(abs(f.calc_center_median().x) - NX) < HW and f.calc_center_median().z < EXIT_Z + HH]
 bmesh.ops.delete(bm, geom=gone, context="FACES_ONLY"); bm.to_mesh(body.data); bm.free()
-def arc(x, r, a): return (x, EXIT_Y - r*math.sin(a), PIVOT.z + r*math.cos(a))
+def arc(x, r, a, side=1):                                  # side 1: top plates, -1: bottom plates
+    p = PIVOT if side > 0 else LOW_PIVOT
+    return (x, EXIT_Y - r*math.sin(a), p.z + side*r*math.cos(a))
 def parts_mesh(name, parts):                               # parts: (vertices, faces, material), joined into one object
     v, f, mats, idx = [], [], [], []
     for pv, pf, m in parts:
@@ -192,41 +194,28 @@ def shell(a, b, m):                                        # two matching grids 
     rim = [(0, j) for j in range(C)] + [(i, C-1) for i in range(1, R)] + [(R-1, j) for j in range(C-2, -1, -1)] + [(i, 0) for i in range(R-2, 0, -1)]
     f += [(at(0,*p), at(0,*q), at(1,*q), at(1,*p)) for p, q in zip(rim, rim[1:] + rim[:1])]
     return (v, f, m)
-def drum(x0, x1, y, z, r, m, n=10):                        # short cylinder across the aircraft
-    v = [(x, y + r*math.cos(2*math.pi*i/n), z + r*math.sin(2*math.pi*i/n)) for x in (x0, x1) for i in range(n)]
-    f = [tuple(range(n)), tuple(range(2*n-1, n-1, -1))] + [(i, i+n, (i+1)%n+n, (i+1)%n) for i in range(n)]
-    return (v, f, m)
 def tooth(j): return 1 - abs((j % 6)/3 - 1)
-def plate(name, x, k):
-    w, r, mat_ = HW - .015 - .022*k, 2*HH - .012 - .02*k, CMC[k % 2]
-    def top(rad): return [[arc(x - w + 2*w*j/24, rad, -SPAN - TEETH + (SPAN + TEETH*tooth(j))*i/8) for j in range(25)] for i in range(9)]
-    def band(xx, r0, r1): return [[arc(xx, rr, -SPAN*(1 - i/8) - TEETH) for rr in (r0, r1)] for i in range(9)]
-    out = [shell(top(r), top(r - .018), mat_)]
-    for e in (-1, 1):
-        out.append(shell(band(x + e*w, r - 1.4*HH, r - .018), band(x + e*(w - .016), r - 1.4*HH, r - .018), mat_))
-        out.append(shell(band(x + e*(w + .003), r - .10, r - .075), band(x + e*w, r - .10, r - .075), INSIDE))
-        for a in (-SPAN*.8, -SPAN*.2):                     # rollers in the curved track
-            _, y, z = arc(0, r - .0875, a - TEETH)
-            out.append(drum(x + e*w, x + e*(w + .004), y, z, .022, METAL))
+def plate(name, x, k, side):
+    w, r = HW + .042 + .013*k, 2*HH + .046 + .014*k
+    m, start = CMC[k % 2], -LEAD if k == 0 else 0.0
+    def skin(rad): return [[arc(x - w + 2*w*j/24, rad, start + (ARC - TEETH*tooth(j) - start)*i/8, side) for j in range(25)] for i in range(9)]
+    def cheek(xx, deep): return [[arc(xx, rr, (ARC - TEETH)*i/8, side) for rr in (r - deep, r)] for i in range(9)]
+    deep = .12 if side > 0 else .08
+    out = [shell(skin(r + .012), skin(r), m)]
+    for e in (-1, 1): out.append(shell(cheek(x + e*w, deep), cheek(x + e*(w - .010), deep), m))
     return parts_mesh(name, out)
-def slab(x, w, tip, at, d, t, m):                          # trapezoid plate: half width w at the hinge, tip at d aft of it
-    def face(dz, t_): return [[(x - a, at.y - y, at.z + dz), (x + a, at.y - y, at.z + dz)] for a, y in ((w, 0), (tip, d))]
-    return shell(face(t/2, t), face(-t/2, t), m)
-def paddle(name, x, at, t):                                # the flap, with a knuckle over its hinge
-    return parts_mesh(name, [slab(x, HW, HW - .12, at, .23, t, CMC[0]), drum(x - HW, x + HW, at.y, at.z, t*.6, METAL)])
-def splitter(name, x):                                     # bright vanes; the aft edge follows the underside of the stowed plates
-    under = 2*HH - .012 - .04 - .018 - .014                # inside every plate's sweep, so nothing can reach it
-    edge = [arc(0, under, -math.radians(a))[1:] for a in (4, 12, 20, 28, 36, 44)]
-    pts = [(EXIT_Y + .52, EXIT_Z - HH + .022), (EXIT_Y + .03, EXIT_Z - HH + .022)] + edge + [(EXIT_Y + .52, edge[-1][1])]
-    n = len(pts); v = [(x + t, y, z) for t in (-.012, .012) for y, z in pts]
-    f = [tuple(range(n)), tuple(range(2*n-1, n-1, -1))] + [(i, i+n, (i+1)%n+n, (i+1)%n) for i in range(n)]
+VANE_Y = EXIT_Y + .15
+def vane_(name, x):                                        # double wedge: sharp front and back
+    section = [(VANE_Y - .12, 0), (VANE_Y, .016), (VANE_Y + .12, 0), (VANE_Y, -.016)]
+    v = [(xx, y, EXIT_Z + z) for xx in (x - HW + .006, x + HW - .006) for y, z in section]
+    f = [(0, 1, 2, 3), (7, 6, 5, 4)] + [(i, i+4, (i+1) % 4 + 4, (i+1) % 4) for i in range(4)]
     return parts_mesh(name, [(v, f, STEEL)])
-hoods, lips = [], []
+hoods, keels, tvanes = [], [], []
 for s_ in (1, -1):
-    hoods.append([plate(f"hood{s_}_{k}", s_*NX, k) for k in range(3)])
-    lips.append([paddle(f"lip{s_}_b", s_*NX, LIP_PIVOT, .022), paddle(f"lip{s_}_t", s_*NX, TOP_PIVOT, .016)])
-    for i, dx in enumerate((-.11, .11)): splitter(f"splitter{s_}_{i}", s_*NX + dx)
-nozzles = [o for parts in hoods + lips for o in parts]
+    hoods.append([plate(f"hood{s_}_{k}", s_*NX, k, 1) for k in range(4)])      # plate 0 is the fixed lip
+    keels.append([plate(f"keel{s_}_{k}", s_*NX, k, -1) for k in range(3)])
+    tvanes.append(vane_(f"tvane{s_}", s_*NX))
+nozzles = [o for parts in hoods + keels for o in parts] + tvanes
 
 # openings cut from the body skin
 def cut(planes, inside, keep_as=None, obj=None):
@@ -526,15 +515,14 @@ def pose(h, bays=0, gear=0, rev=0, tv=(0, 0), pinch=0):             # tv: each e
     for d, hinge, turn in well_doors:
         d.matrix_world = about(hinge, Vector((0, 1, 0)), turn*(1 - shut))
     for d, hinge, turn in bay_doors: d.matrix_world = about(hinge, Vector((0, 1, 0)), turn*bays)
-    level = max(0.0, 1 - h/.02)                               # into VTOL the flaps level,
-    hood = HOOD_DEG*max(0.0, h - .04)/.96                     # then the hood comes out
-    fold = 90*min(1.0, h/.2)                                  # the bottom flap drops out of the exhaust's way
-    for parts, paddles, down in zip(hoods, lips, tv):
-        for k, o in enumerate(parts): o.matrix_world = about(PIVOT, Vector((1, 0, 0)), hood*(k+1)/3)
-        vect, squeeze = down/TV_DEG*level, pinch*level
-        for o, at, side in zip(paddles, (LIP_PIVOT, TOP_PIVOT), (-1, 1)):     # bottom, top; pinching closes them
-            tilt = max(-MAX_TILT, min(MAX_TILT, PADDLE_DEG*vect + side*PINCH_DEG*squeeze))
-            o.matrix_world = about(at, Vector((1, 0, 0)), tilt + (fold if side < 0 else 0))
+    for upper, lower, vane, down in zip(hoods, keels, tvanes, tv):
+        v = max(-1.0, min(1.0, down/TV_DEG))
+        squeeze = PINCH_DEG*pinch
+        top = VTOL_DEG*h + (1 - h)*min(40, PITCH_DEG*max(0, v) + squeeze)
+        bottom = (1 - h)*min(40, PITCH_DEG*max(0, -v) + squeeze)
+        for k, o in enumerate(upper): o.matrix_world = about(PIVOT, Vector((1, 0, 0)), top*k/3)
+        for k, o in enumerate(lower): o.matrix_world = about(LOW_PIVOT, Vector((1, 0, 0)), -bottom*k/2)
+        vane.matrix_world = about((0, VANE_Y, EXIT_Z), Vector((1, 0, 0)), VANE_DEG*(v*(1 - h) + h))
     top_door.matrix_world = about(hinge_top, Vector((1, 0, 0)), 60*h)
     door_L.matrix_world = about(hinge_L, Vector((0, 1, 0)), 70*h)
     door_R.matrix_world = about(hinge_R, Vector((0, 1, 0)), -70*h)
@@ -543,7 +531,7 @@ os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "out", "vagabond.blend"))
 
 static = {o.name: tree(o) for o in scene.collection.objects if o.type == "MESH" and o.name not in core
-          and not o.name.startswith(("fan_door", "fan_duct", "fan_vane", "hood", "lip", "bay_door", "missile", "store", "well_door"))}
+          and not o.name.startswith(("fan_door", "fan_duct", "fan_vane", "hood", "lip", "keel", "tvane", "bay_door", "missile", "store", "well_door"))}
 static_names = set(static)
 moving = nozzles + [top_door, door_L, door_R]
 hits = {}
@@ -562,12 +550,11 @@ for n in ("fan_duct", "liftFan"):
 def check(label, pairs):
     for a, b in pairs:
         if tree(a, a.matrix_world.copy()).overlap(tree(b, b.matrix_world.copy())): hits.setdefault((a.name, b.name), []).append(label)
-def nozzle_pairs():                                       # plates against each other and their paddles, and the stages
-    for parts, paddles in zip(hoods, lips):
+def nozzle_pairs():                                       # every moving part of one nozzle against every other
+    for upper, lower, vane in zip(hoods, keels, tvanes):
+        parts = upper + lower + [vane]
         for i, a in enumerate(parts):
-            for b in parts[i+1:] + paddles: yield a, b
-        for i, a in enumerate(paddles):
-            for b in paddles[i+1:]: yield a, b
+            for b in parts[i+1:]: yield a, b
 for k in range(21):
     pose(k/20); bpy.context.view_layer.update(); check(k*5, nozzle_pairs())
 for down in (-TV_DEG, -TV_DEG/2, TV_DEG/2, TV_DEG):       # vectoring, in forward flight
@@ -578,7 +565,7 @@ for down in (-TV_DEG, 0, TV_DEG):                          # pinched, on its own
         pose(0, tv=(down, -down), pinch=squeeze); bpy.context.view_layer.update(); label = f"pinch {squeeze} vector {down}"
         check(label, nozzle_pairs())
         check(label, [(o, b) for o in nozzles for b in scene.collection.objects if b.name in static_names])
-for h in (0, .01, .02, .03, .04, .06, .1, .15, .2, .25, .4, .6, .8, 1):  # vectoring at any tilt, and the two engines opposed
+for h in (0, .02, .05, .1, .15, .2, .25, .4, .6, .8, 1):  # vectoring at any tilt, and the two engines opposed
     for r in (-TV_DEG, -TV_DEG/2, 0, TV_DEG/2, TV_DEG):
         pose(h, tv=(r, -r)); bpy.context.view_layer.update(); label = f"tilt {h} vector {r}"
         check(label, nozzle_pairs())
@@ -595,6 +582,7 @@ for k in range(5):                                    # reverse vanes, with the 
         for name, b in others + [(q.name, tree(q, q.matrix_world.copy())) for q, _ in vanes[i+1:]]:
             if (blade if name == "fan_duct" else t).overlap(b):
                 hits.setdefault((o.name, name), []).append(k*25)
+for pair in [("hood1_0", "body_deck"), ("hood-1_0", "body_deck")]: hits.pop(pair, None)   # the fixed top lips join the deck
 for (a, b), v in hits.items(): print("CLIP", a, "vs", b, "at %", v)
 for k in range(11):                                   # bay doors and stores, including against the gear
     pose(0, k/10); bpy.context.view_layer.update()

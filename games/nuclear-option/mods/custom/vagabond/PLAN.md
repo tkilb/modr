@@ -18,23 +18,18 @@ missiles moved 42 cm forward and the front ones 15 cm, with the bay doors. **The
 the aircraft is the last resort if space runs out again. Clip check 0 hits and no missile overlaps with the doors shut;
 missiles dropping past the door edges is not checked.
 
-### Lobster-tail hoods (built 2026-12-25, owner: "love the motion and mechanics", now refining)
-Owner chose these ("B") after trying flaps, a segmented hood and twin swivel ducts.
+### Lobster nozzle (v38, built 2026-12-25; replaces the hoods, flaps and vertical vanes)
+Owner chose this over wire mocks: smaller openings, nothing stowed in the exhaust, no F-22 style flaps.
 
-- **Open:** a thin dark slot shows under each nozzle, between it and the belly; close it next (not yet agreed).
-- Not checked: that a full-size engine (about 0.8 m across) fits forward of the nozzle, clear of the rear bay.
-- Three nested ceramic-composite plates per engine slide round an arc about the exit's lower edge, stowed inside the
-  nozzle. They curl to 95° for VTOL and do nothing else.
-- Vectoring: a trapezoid flap (after the KR-67) on the top and bottom of each exit, hinged, tilting 25° together. **No telescoping**
-  (owner: it looked odd and parts seemed to appear from nowhere). The thrust figure stays at 20° (placeholder).
-- The exits are 0.70 m wide and 0.34 m tall, an estimate for F414-class engines (owner: too tall and wide to be convincing), with the centre wall and fairings closed in around them. The
-  flaps pinch 9° toward each other as the throttle comes up.
-- Into VTOL the flaps level, the bottom one folds down, and the hood comes out.
-- **Keep the two bright vertical vanes in each exit** (owner: they make the engine look unique).
-- 95° is the limit for the rear nozzles (owner), so reverse stays with the lift fan. Owner wants more of the VTOL force
-  on the fan; the split depends on the game's centre of gravity (about 60% discussed).
-- Clip check 0 hits: VTOL sweep, vectoring at any tilt with the engines opposed, and pinch.
-- In game: three plate rotations and two flaps per engine, driven by tilt and pitch/roll input; not started.
+- Exits 0.56 x 0.30 m (were 0.70 x 0.34).
+- Top and bottom each have a fixed lip just aft of the exit, with plates nested outside it, small at the root to large
+  at the tip: three moving on top, two below. Lips reach about 0.2 m aft and 9 cm above and below the exit.
+- Top plates curl down for pitch down (30 deg at the tip) and VTOL (72 deg), bottom plates curl up for pitch up.
+- One horizontal double-wedge vane across each exit tilts 15 deg with them. No vertical vanes for now (owner).
+- No yaw from the nozzles.
+- Clip check 0 hits; the fixed top lips join the rear deck and are excluded.
+- **Open:** a dark slot still shows under each nozzle. The deck, belly and fairings have not been reshaped round the lips.
+- In game: five plate rotations and one vane per engine; not started.
 - One fairing per side (`FAIR` in `src/build.py`) carries the V fin roots aft.
 - The lift fan exhaust points straight down whenever it is open, and angles 20° forward (110°) only to go backwards.
   Its louvre vanes are built (v35: `vanes`, `REVERSE` in `src/build.py`); the owner has not yet judged them.
