@@ -1,0 +1,392 @@
+# The middle of the airframe as one real skin (owner, 2026-12-26: no surfaces left inside, parts that can break off).
+# Every cross-section is one outline: spine, intake shoulder, wing root, side bay face, belly. It replaces the body's own skin
+# from Y_FORE back to the nozzles (Y_END) and is welded to it in front. The wing is a separate closed part from the flat rib at X_JOINT
+# outwards, sharing the rib's points. Final coordinates; runs before the openings are cut.
+Y_FORE, Y_END, X_JOINT = 2.95, BELLY_END, 2.2
+MOUTH = 3.7
+def _table(keys): return lambda y: mono(keys, y)
+# planform: the leading edge runs into the intake lip as one curve, y at x
+_edge_y = _table([(1.58, 3.7), (1.70, 2.6), (1.90, 1.2), (2.075, .4), (2.29, -.17), (2.55, -.4027), (2.75, -.5595), (3.0, -.7554)])
+def lead_y(x): return _edge_y(x) if x < 2.75 else smooth(x, LE) if x < 5.75 else lerp(x, LE)
+def lead_x(y):                                              # its inverse: how far out the skin reaches at y
+    if y >= lead_y(1.58): return 1.58
+    if y <= lead_y(6.0): return 6.0
+    a, b = 1.58, 6.0
+    for _ in range(40):
+        m = (a + b)/2
+        if lead_y(m) > y: a = m
+        else: b = m
+    return (a + b)/2
+_tail_y = _table([(1.34, -8.1), (1.38, -7.3), (1.44, -6.8), (1.53, -6.46), (1.65, -6.24), (1.8, -6.09), (2.0, -5.972), (2.2, lerp(2.2, TE)), (2.4, lerp(2.4, TE))])
+def trail_y(x): return lerp(x, TE) if x >= 2.2 else _tail_y(x)     # the trailing edge turns aft into the shelf that carries the fin
+def trail_x(y):
+    a, b = 1.34, 6.0
+    if y <= trail_y(a): return a
+    for _ in range(40):
+        m = (a + b)/2
+        if trail_y(m) < y: a = m
+        else: b = m
+    return (a + b)/2
+_edge_z = _table([(1.58, -.06), (1.70, -.07), (1.90, -.095), (2.2, -.128)])
+def middle(x, y):                                           # the wing's mid height; it climbs to the lip along the free edge
+    z = -.12 - .02*max(x - 1.8, 0) - .11*ease((-5.9 - y)/1.3)*ease((2.2 - x)/.5)
+    return z if x >= 2.2 else z + (_edge_z(max(x, 1.58)) - z)*(1 - ease((lead_y(max(x, 1.58)) - y)/2.0))
+def half_thick(x, y):
+    a, b = lead_y(max(x, 1.58)), trail_y(x)
+    t = max(0.0, min(1.0, (a - y)/(a - b)))
+    blunt = ease((x - 1.9)/2.2)                             # a sharp chine ahead, rounding into the wing's own leading edge
+    lip_ = ease((min(a, .35) - y)/1.6)                      # paper thin behind the intake lip, then swelling at an even rate
+    f = foil(t)*(blunt + (1 - blunt)*(lip_ + (math.sqrt(t/(t + .15)) - lip_)*ease((x - 1.8)/.5)))
+    b = lerp(x, TE)
+    room = BULGE*(1 - ease((x - 1.7)/1.7))*max(0.0, min(1.0, (y - b)/(.45 + .9*flat(x, 1.95, 2.8))))*ease((-.3 - y)/3.1)     # the folded main wheel
+    return ((lerp(x, thick)*f/2)**8 + room**8)**.125        # one flows into the other: no line where they meet
+def wing_top(x, y): return middle(x, y) + half_thick(x, y)
+def wing_low(x, y): return middle(x, y) - half_thick(x, y)
+
+END_X = _table([(-5.95, 1.55), (-5.5, 2.05), (-4.6, 2.75), (-3.6, 3.05), (-2.6, 3.1), (-1.0, 3.1)])           # where the shelf lands on the wing
+SHELF_Z = _table([(-6.0, -.30), (-5.55, .14), (-5.0, .23), (-4.0, .27), (-2.5, .24), (-1.0, .23), (1.0, .225), (2.6, .20), (3.7, .141)])  # height at x 1.05
+# side face at z -.52: one long shallow taper from the intake to the nozzles, never more than 5 degrees (owner: no slope that jets out)
+FACE_X = _table([(-8.1, 1.0), (-7.0, 1.085), (-6.0, 1.11), (-4.5, 1.135), (-3.2, 1.17), (-2.05, 1.235), (1.3, 1.468), (2.5, 1.49), (3.7, 1.418)])
+LOW_Z = _table([(-8.1, -.58), (-7.0, -.79), (-6.0, -.885), (-4.5, -.868), (2.4, -.80), (3.7, -.74)])                         # its lower corner
+CANT = _table([(-8.1, .06), (-7.0, .20), (-6.0, .32), (-3.3, .34), (-2.2, .30), (2.4, .30), (3.7, .353)])
+_old = [body, scene.collection.objects["body_deck"], belly_aft]
+_bodyT = BVHTree.FromPolygons([v.co for o in _old for v in o.data.vertices],
+                              [[i + sum(len(q.data.vertices) for q in _old[:k]) for i in p.vertices] for k, o in enumerate(_old) for p in o.data.polygons])
+def _down(t, x, y):
+    h = t.ray_cast(Vector((x, y, 3)), Vector((0, 0, -1)))[0]; return h.z if h else None
+def _up(t, x, y):
+    h = t.ray_cast(Vector((x, y, -3)), Vector((0, 0, 1)))[0]; return h.z if h else None
+# the skin ends on the paddles' own curve, so belly, hinge line and paddle run on as one surface
+_lid, _sole = tree(hoods[0][0]), tree(keels[0][0])
+_px = [v.co.x for v in keels[0][0].data.vertices if v.co.y > HINGE_FACE - .02]; _px = (min(_px) + .003, max(_px) - .003)
+def paddle_z(x, low):
+    p = min(max(x, _px[0]), _px[1]); z = (_up if low else _down)(_sole if low else _lid, p, HINGE_FACE - .004)
+    return z + (.025 if low else -.025)*(1 - min(1.0, x/_px[0])**2)          # a soft valley between the engines
+def towards_paddle(y): return ease((-6.9 - y)/(-6.9 - Y_END))
+def old_top(x, y):                                          # the shape so far, seen from above and from below
+    at = max(y, Y_END + 1e-3); z = _down(_bodyT, x, at); k = towards_paddle(y)*(1 - ease((x - .98)/.12)) if y < -6.9 else 0
+    if y < -4 and x < 1: z += (sum(_down(_bodyT, abs(x + d), at) for d in (-.06, -.04, -.02, 0, .02, .04, .06))/7 - z)*ease(-4 - y)*(1 - ease((x - .85)/.15))   # rounds the humps' edges
+    return z + (paddle_z(x, False) - z)*k if k else z
+def old_low(x, y):
+    z = _up(_bodyT, x, max(y, Y_END + 1e-3)); k = towards_paddle(y)
+    return z + (paddle_z(x, True) - _up(_bodyT, x, Y_END + 1e-3))*k if k else z
+def smax(a, b, r):                                          # the higher of two lines, rounded where they cross
+    h = max(0.0, 1 - abs(a - b)/r) if r > 1e-4 else 0.0
+    return max(a, b) + h*h*r/4
+def shelf_line(y):                                          # the shoulder at y: one straight line from the spine out to the edge or the wing
+    edge = lead_x(y); k = ease((-.25 - y)/1.25)
+    x_end = edge if k == 0 else -smax(-(edge - .28*k), -END_X(y), .5*k)
+    x_aim = x_end - .45*k; z_edge = middle(edge, y)
+    z_aim = z_edge + (wing_top(x_aim, y) - z_edge)*k if k else z_edge
+    return edge, x_end, k, x_aim, z_aim, (z_aim - SHELF_Z(y))/(x_aim - 1.05)
+def shoulder(x, y, line):                                   # shelf and wing together, without the body
+    edge, x_end, k, x_aim, z_aim, slope = line
+    w = wing_top(x, y)
+    z = smax(z_aim + slope*(x - x_aim), w, .10*k*ease((x_end - x)/.9)*ease((edge - x)/.25))
+    return w + (z - w)*ease((y - lerp(x, TE))/.9)           # closed along the trailing edge
+def body_top(x, y):
+    lim = 1.0 if y > -3.6 else 1.12
+    if x <= lim: return old_top(x, y)
+    a, b = old_top(lim - .06, y), old_top(lim, y); return b + (b - a)/.06*(x - lim)
+def radius(y, line):                                        # as round as the body's slope has room for
+    spare = max(body_top(.52 + i*.03, y) - shoulder(.52 + i*.03, y, line) for i in range(12))
+    return min(.22, .92*max(0.0, spare))*ease((Y_FORE - y)/2.0)*(1 - ease((-5.4 - y)/.55))
+def cross(inside, a, b):                                    # the point between a (outside) and b (inside) on the body's skin
+    for _ in range(24):
+        m = (a + b)/2
+        if inside(m): b = m
+        else: a = m
+    return (a + b)/2
+def by_wheel(y): return max(0.0, min(1.0, (1.0 - y)/4.4))**1.5     # the side face's top edge comes down to the wheel well in one long line
+def low_line(y):                                            # corners of the underside: J under the wing, B, and the facet's slope to the belly
+    f, c, zb = FACE_X(y), CANT(y), LOW_Z(y); face = lambda z: f + c*(z + .52)
+    zj = -.28
+    if y > MOUTH - 1.3: zj = middle(lead_x(y), y) + (-.28 - middle(lead_x(y), y))*ease((MOUTH - y)/.5 + .5)
+    k = by_wheel(y); z0 = zj
+    for _ in range(3): zj = z0 + (-smax(-zj, -wing_low(face(zj), min(y, -3.4)), .02) - z0)*k if k else zj
+    m = ease((MOUTH - y)/2.6)
+    mouth_slope = .286; xa = .665
+    belly = old_low(xa, y); aft_slope = (zb - belly)/(face(zb) - xa)
+    return (min(face(zj), 1.2) if y < -5.4 else face(zj), zj), (face(zb), zb), mouth_slope + (aft_slope - mouth_slope)*m, belly
+def facet_end(y, B, slope, at=lambda x: 0.0):              # where the lower facet meets the belly
+    if y <= 0: return .665                                  # from here aft the whole lower corner is this skin's own
+    def inside(x):
+        z = _up(_bodyT, x, y + at(x)); return z is not None and z < B[1] + slope*(x - B[0]) - 1e-5
+    x = B[0]
+    while x > .665 and not inside(x): x -= .01
+    return .665 if x <= .665 else cross(inside, x + .01, x)
+N_TOP, N_OUT, N_LOW, N_FACE, N_FACET = 20, 34, 12, 5, 6
+# the flat belly under the bays rounds into the nose's over a long stretch: over a short one it showed as a bump (owner)
+FLAT_Y, FLAT_K = 1.2, (_up(_bodyT, .3, 1.2) - _up(_bodyT, .3, -1.0))/2.2
+def belly_z(x, y):
+    if y <= FLAT_Y: return old_low(x, y)
+    level = _up(_bodyT, min(x, .6), FLAT_Y); g = ease((y - FLAT_Y)/(Y_FORE - FLAT_Y))
+    return (level + FLAT_K*(y - FLAT_Y))*(1 - g) + _up(_bodyT, x, Y_FORE)*g
+# the fin's seat: a flat band square to it, along the shelf that grows out of the wing root's trailing edge (owner: the Ifrit's way)
+SEAT_X = 1.105                                              # its inner edge
+def plane(x): return .12 + (SEAT_U - (x - 1.38)*ALONG[0])/ALONG[1]
+def seat_top(x, y):
+    if x < SEAT_X: return seat_top(SEAT_X, y) - (SEAT_X - x)
+    return smax(plane(x), wing_top(x, y), .06)
+def skin_top(x, y, line, r):
+    b = body_top(x, y); z = smax(b, shoulder(x, y, line), r); t = ease((-5.2 - y)/.85)
+    return z + (smax(b, seat_top(x, y), .06) - z)*t if t else z
+END_B = low_line(Y_END)[1]
+def section(y):                                             # right half of one cross-section, spine to belly, in named runs
+    line = shelf_line(y); r = radius(y, line); out = min(line[0], X_JOINT, trail_x(y))
+    x_in = 1.2
+    while x_in > .52 and body_top(x_in, y) - shoulder(x_in, y, line) < r: x_in -= .01
+    if x_in > .52: x_in = cross(lambda x: body_top(x, y) - shoulder(x, y, line) >= r, x_in + .01, x_in)
+    x_in += (min(x_in, .90) - x_in)*ease((-5.2 - y)/.85)
+    top = [(x, skin_top(x, y, line, r) if x > .6 else old_top(x, y)) for x in (x_in*i/N_TOP for i in range(N_TOP + 1))]
+    far = [x_in + (out - x_in)*(1 - (1 - i/N_OUT)**1.6) for i in range(N_OUT + 1)]
+    outer = [(x, skin_top(x, y, line, r)) for x in far]
+    outer[0] = top[-1]
+    if out >= line[0] - 1e-9 or out >= trail_x(y) - 1e-9: outer[-1] = (out, middle(out, y))
+    J, B, slope, _ = low_line(y); E = (out, wing_low(out, y))
+    if outer[-1][1] - E[1] < 1e-6: E = outer[-1]
+    under = []
+    for i in range(N_LOW + 1):
+        t = (1 - (1 - i/N_LOW)**1.0)**1.5; x = E[0] + (J[0] - E[0])*t; z = E[1] + (J[1] - E[1])*t
+        if 0 < i < N_LOW and y <= lead_y(1.75):             # the wing root's own underside, rounded into the line to the side face
+            soft = .12*min(1.0, (x - J[0])/.25, (E[0] - x)/.25)*(1 - ease((-1.8 - y)/1.0))
+            low = -smax(-z, -wing_low(x, y), soft)
+            z += (low - z)*(1 - ease((-5.2 - y)/.8))*max(by_wheel(y), ease((x - J[0])/.8))
+        under.append((x, z))
+    face = [(J[0] + (B[0] - J[0])*i/N_FACE, J[1] + (B[1] - J[1])*i/N_FACE) for i in range(N_FACE + 1)]
+    xc = .665 + (_xc0 - .665)*ease((y - FLAT_Y)/(Y_FORE - FLAT_Y)); zc = belly_z(xc, y)
+    facet_ = [(B[0] + (xc - B[0])*i/N_FACET, B[1] + (zc - B[1])*i/N_FACET) for i in range(N_FACET + 1)]
+    if y < -6.9: facet_ = [(x, z + (paddle_z(x, True) - END_B[1] - (paddle_z(.665, True) - END_B[1])*(END_B[0] - x)/(END_B[0] - .665))*towards_paddle(y)) if 0 < i < N_FACET else (x, z) for i, (x, z) in enumerate(facet_)]
+    xs = [xc + (.64 - xc)*i/3 for i in range(1, 4)] + [.64*(1 - i/13) for i in range(1, 14)]
+    belly = [(xc, zc)] + [(x, belly_z(x, y)) for x in xs]
+    return [top, outer, [outer[-1], under[0]], under, face, facet_, belly]
+def _span(a, b, step):
+    n = max(1, round(abs(b - a)/step)); return [a + (b - a)*i/n for i in range(n + 1)]
+_y0, _y1 = lead_y(X_JOINT), trail_y(X_JOINT)
+_nose = [_y0 - d for d in (.003, .010, .024, .046, .08, .125)]
+ROWS = _span(Y_FORE, _y0, .075) + _nose + _span(_nose[-1] - .06, _y1, .075) + _span(_y1 - .05, Y_END, .07)
+
+# the intake's outer skin from the raked mouth back to the first cross-section: its inner edges end on the body's side, which is
+# the duct's inner wall
+def scoop(y, f, inset=0.0):                                 # [top, side, bottom], each [(x, y, z)]; f: how much of the rake
+    line = shelf_line(y); edge = line[0]; z_e = middle(edge, y); slope = line[5]
+    J, B, sl, _ = low_line(y)
+    E = (edge - 1.6*inset, z_e); B = (B[0] - inset, B[1] + inset); J = (J[0] - inset*1.3, J[1])
+    lead_top = lambda x: f*(-.15 + .55*max(0.0, (x - 1.0)/(edge - 1.0)))
+    z_top = lambda x: z_e + slope*(x - edge) - inset*max(0.0, min(1.0, (E[0] - x)/.2)) + (slope*1.6*inset)*0
+    if inset: z_top = lambda x, a=z_top: min(a(x), z_e + (a(E[0] - .2) - z_e)*(E[0] - x)/.2) if x > E[0] - .2 else a(x)
+    def in_top(x):
+        z = _down(_bodyT, x, y + lead_top(x)); return z is not None and z > z_top(x)
+    x = min(1.3, E[0])
+    while not in_top(x): x -= .01
+    x = cross(in_top, x + .01, x)
+    far = [x + (E[0] - x)*(1 - (1 - i/N_OUT)**1.6) for i in range(N_OUT + 1)]
+    top = [(p, y + lead_top(p), z_top(p)) for p in far]; top[-1] = (E[0], y + lead_top(E[0]), z_e)
+    pts = [(E[0] + (J[0] - E[0])*(i/N_LOW)**1.5, z_e + (J[1] - z_e)*(i/N_LOW)**1.5) for i in range(N_LOW + 1)]
+    pts += [(J[0] + (B[0] - J[0])*i/N_FACE, J[1] + (B[1] - J[1])*i/N_FACE) for i in range(1, N_FACE + 1)]
+    side = [(px, y + f*(.40 - .70*(z_e - pz)/(z_e - B[1])), pz) for px, pz in pts]
+    lead_low = lambda x: f*(-.30 - .15*min(1.0, (B[0] - x)/.42))
+    xc = facet_end(y, B, sl, lead_low)
+    low = [(B[0] + (xc - B[0])*i/N_FACET, y + lead_low(B[0] + (xc - B[0])*i/N_FACET), B[1] + sl*(xc - B[0])*i/N_FACET) for i in range(N_FACET + 1)]
+    return [top, side, low]
+SCOOP_ROWS = [(MOUTH - (MOUTH - Y_FORE)*i/11, 1 - i/11) for i in range(12)]
+scoops = [scoop(y, f) for y, f in SCOOP_ROWS]
+_xc0 = scoops[-1][2][-1][0]                                 # where the facet meets the belly at Y_FORE
+sections = {y: section(y) for y in ROWS}
+
+# the wing, from the rib outwards, with the same points on the rib
+_ts = [(_y0 - y)/(_y0 - _y1) for y in ROWS if _y1 - 1e-9 <= y <= _y0 + 1e-9]
+_us = [X_JOINT + (5.8 - X_JOINT)*i/42 for i in range(43)] + [5.87, 5.94, 6.0]
+for s_ in (1, -1):
+    rings = []
+    for u in _us:
+        a, b = lead_y(u), trail_y(u); up_, low_ = [], []
+        for t in _ts:
+            y = a + (b - a)*t; end_ = t < 1e-9 or t > 1 - 1e-9
+            up_.append((s_*u, y, middle(u, y) if end_ else shoulder(u, y, shelf_line(y))))
+            if not end_: low_.append((s_*u, y, wing_low(u, y)))
+        rings.append(up_ + low_[::-1])
+    o = grid("wingR" if s_ > 0 else "wingL", rings, SKIN); wings.append(o)
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    print("MESH", o.name, "open edges", sum(1 for e in bm.edges if not e.is_manifold), "faces", len(bm.faces)); bm.to_mesh(o.data); bm.free()
+
+_first = sections[Y_FORE]                                   # the first cross-section and the scoop's last are the same points
+_first[1] = [(x, z) for x, _, z in scoops[-1][0]]; _first[2] = [_first[1][-1]]*2
+_first[3] = [(x, z) for x, _, z in scoops[-1][1][:N_LOW + 1]]; _first[4] = [(x, z) for x, _, z in scoops[-1][1][N_LOW:]]
+_first[5] = [(x, z) for x, _, z in scoops[-1][2]]
+
+# take the old skin out and weld the new one in
+bm = bmesh.new(); bm.from_mesh(body.data)
+bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], plane_co=(0, Y_FORE, 0), plane_no=(0, 1, 0), dist=1e-5)
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().y < Y_FORE], context="FACES")
+for o in _old[1:]: bpy.data.objects.remove(o)
+def body_ring(y):                                           # right half of the body's own cut edge, spine to belly
+    pts = {(round(v.co.x, 5), round(v.co.z, 5)) for v in bm.verts if abs(v.co.y - y) < 1e-4 and v.co.x > -1e-4}
+    pts = sorted(pts, key=lambda p: -math.atan2(p[1] + .3, max(p[0], 0.0)))
+    assert abs(pts[0][0]) < 1e-3 and abs(pts[-1][0]) < 1e-3, "body ring does not start on the centre line"
+    return pts
+def split_at(p, y):                                         # the body's cut edge gets a point where the new skin leaves it
+    for s_ in (1, -1):
+        q = Vector((s_*p[0], y, p[1])); best = None
+        for e in bm.edges:
+            a, b = (v.co for v in e.verts)
+            if abs(a.y - y) > 1e-4 or abs(b.y - y) > 1e-4: continue
+            d = b - a; t = max(0.0, min(1.0, (q - a).dot(d)/max(d.length_squared, 1e-12))); gap = (a + d*t - q).length
+            if best is None or gap < best[0]: best = (gap, e, t)
+        gap, e, t = best
+        assert gap < 2e-3, f"skin misses the body by {gap:.4f} at {p}"
+        near = min(e.verts, key=lambda v: (v.co - q).length)
+        if (near.co - q).length < 1e-3: near.co = q
+        else: bmesh.utils.edge_split(e, e.verts[0], t)[1].co = q
+_ct, _cb = _first[1][0], _first[5][-1]
+split_at(_ct, Y_FORE); split_at(_cb, Y_FORE)
+ring = body_ring(Y_FORE); near = lambda ring, p: min(range(len(ring)), key=lambda i: math.dist(ring[i], p))
+_first[0] = ring[:near(ring, _ct)] + [_ct]; _first[6] = [_cb] + ring[near(ring, _cb) + 1:]
+# the tail end: the last cross-section gets corners at the exits' sides, then runs on as three prongs that taper to the fins' ends:
+# one between the nozzles and one shelf outside each, so every paddle sits between two walls of the body
+X_IN, X_OUT = .168, .972
+_last = sections[ROWS[-1]]
+def corner(run, x):                                         # that run of the outline gets a point at x
+    i = next(i for i in range(len(run) - 1) if min(run[i][0], run[i+1][0]) <= x <= max(run[i][0], run[i+1][0]))
+    (xa, za), (xb, zb) = run[i], run[i+1]; p = (x, za + (zb - za)*(x - xa)/((xb - xa) or 1))
+    run[:] = [q for q in run[:i+1] if abs(q[0] - x) > .004 or q is run[0]] + [p] + [q for q in run[i+1:] if abs(q[0] - x) > .004 or q is run[-1]]
+    return p
+_c1 = corner(_last[0], X_IN); _c2 = corner(_last[0] if _last[0][-1][0] > X_OUT else _last[1], X_OUT)
+_c3 = corner(_last[5], X_OUT); _c4 = corner(_last[6], X_IN)
+_rim = [p for k, run in enumerate(_last) for i, p in enumerate(run) if not (k and i == 0)]
+_rim = [p for i, p in enumerate(_rim) if i == 0 or p != _rim[i-1]]
+i1, i2, i3, i4 = (_rim.index(c) for c in (_c1, _c2, _c3, _c4))
+def stitch(faces, a, b):                                    # a, b: lists of points; triangles or quads between them
+    if len(a) == len(b):
+        faces += [(a[i], a[i+1], b[i+1], b[i]) for i in range(len(a) - 1)]; return
+    def frac(p):
+        out_ = [0.0]
+        for u, v in zip(p, p[1:]): out_.append(out_[-1] + math.dist(u, v))
+        return [q/max(out_[-1], 1e-9) for q in out_]
+    fa, fb, i, j = frac(a), frac(b), 0, 0
+    while i < len(a) - 1 or j < len(b) - 1:
+        if j == len(b) - 1 or i < len(a) - 1 and fa[i+1] <= fb[j+1]: faces.append((a[i], a[i+1], b[j])); i += 1
+        else: faces.append((a[i], b[j+1], b[j])); j += 1
+faces, creases_ = [], []
+stations = [(y, [[(x, y, z) for x, z in run] for run in sections[y]]) for y in sorted(sections, reverse=True)]
+for (ya, A), (yb, B_) in zip(stations, stations[1:]):
+    for a, b in zip(A, B_): stitch(faces, a, b)
+    for k in (1, 2, 3, 4, 5, 6): creases_.append((A[k][0], B_[k][0]))
+    if ya < 2.4: creases_.pop(-6)                           # behind the mouth the shoulder flows out of the spine
+for A, B_ in zip(scoops, scoops[1:]):
+    for a, b in zip(A, B_): stitch(faces, a, b)
+    creases_ += [(A[1][0], B_[1][0]), (A[1][N_LOW], B_[1][N_LOW]), (A[2][0], B_[2][0])]
+def prong(ring, tip, y1, keep, n=14):                       # ring shrinks onto tip as it runs aft; keep: what is left of it at the end
+    rows_ = [[(tip[0] + (x - tip[0])*kx, Y_END + (y1 - Y_END)*t, tip[1] + (z - tip[1])*kz) for x, z in ring]
+             for t in (i/n for i in range(n + 1)) for kx, kz in [[1 - (1 - q)*(.35*t + .65*t*t) for q in keep]]]
+    for a, b in zip(rows_, rows_[1:]): stitch(faces, a, b)
+    return rows_
+_mid = prong(_rim[:i1+1] + _rim[i4:], (0, EXIT_Z), FIN_END, (.85, .16))
+_side = prong(_rim[i2:i3+1] + [_rim[i2]], (1.20, plane(1.20)), -8.72, (.14, .14))
+faces += [tuple(_mid[-1]), tuple(_side[-1][:-1])]
+for rows_, ks in ((_mid, (i1, i1 + 1)), (_side, (0, i3 - i2))):
+    creases_ += [(a[k], b[k]) for a, b in zip(rows_, rows_[1:]) for k in ks]
+at_end = lambda p: (p[0], Y_END, p[1])                      # the wall round each engine's exit
+HOLE = (.196, .944, EXIT_Z - .185, EXIT_Z + .185)
+for run, z in ((_rim[i1:i2+1], HOLE[3]), (_rim[i3:i4+1], HOLE[2])):
+    faces += [(at_end(a), at_end(b), (b[0], Y_END, z), (a[0], Y_END, z)) for a, b in zip(run, run[1:])]
+faces += [((a, Y_END, HOLE[2]), (b, Y_END, HOLE[2]), (b, Y_END, HOLE[3]), (a, Y_END, HOLE[3])) for a, b in ((X_IN, HOLE[0]), (HOLE[1], X_OUT))]
+index = {}
+def vert(p, s_):
+    q = (round(s_*p[0], 5) + 0.0, round(p[1], 5), round(p[2], 5))
+    if q not in index: index[q] = bm.verts.new(q)
+    return index[q]
+for s_ in (1, -1):
+    for f in faces:
+        vs = []
+        for p in (f if s_ > 0 else f[::-1]):
+            v = vert(p, s_)
+            if v not in vs: vs.append(v)
+        if len(vs) > 2 and not bm.faces.get(vs): bm.faces.new(vs)
+    for a, b in creases_:
+        e = bm.edges.get((vert(a, s_), vert(b, s_))) if vert(a, s_) is not vert(b, s_) else None
+        if e: e.smooth = False
+bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(v.co.y - Y_FORE) < 1e-3], dist=1.5e-4)
+bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:])
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+inner = lambda e: all(abs(v.co.y - Y_FORE) < 1e-3 and _cb[1] - .01 < v.co.z < _ct[1] + .01 and abs(v.co.x) > .8 for v in e.verts)
+opened = [e for e in bm.edges if e.is_boundary and all(Y_END + 1e-3 < v.co.y <= Y_FORE + 1e-3 or v.co.y < Y_END - 1e-3 for v in e.verts) and not inner(e)]
+print("MESH skin faces", len(faces)*2, "open edges at the welds", len(opened), "edges shared by 3 faces",
+      sum(1 for e in bm.edges if len(e.link_faces) > 2 and not all(abs(v.co.y - Y_FORE) < 1e-3 for v in e.verts)))
+for e in opened[:12]: print("OPEN", [tuple(round(c, 3) for c in v.co) for v in e.verts])
+bm.normal_update()
+for e in bm.edges:                                          # the corners round the exits
+    if len(e.link_faces) == 2 and min(v.co.y for v in e.verts) < Y_END + 1e-3 and e.calc_face_angle() > math.radians(35): e.smooth = False
+bm.to_mesh(body.data); bm.free()
+
+# the lip and the duct, both ending on the body's side
+def duct_wall(y, a, b, n=10):                               # the body's side between two heights, seen from outside
+    out_ = []
+    for i in range(n + 1):
+        z = a[1] + (b[1] - a[1])*i/n; h = _bodyT.ray_cast(Vector((2.5, y, z)), Vector((-1, 0, 0)))[0]
+        out_.append((h.x, y, z) if 0 < i < n and h else (a[0], y, a[1]) if i == 0 else (b[0], y, b[1]))
+    return out_
+for s_ in (1, -1):
+    flat_list = lambda parts: [(s_*x, y, z) for run in parts for x, y, z in run]
+    def sheet(name, rows_, m, sharp=25, cap=False):
+        v = [p for r in rows_ for p in r]; n = len(rows_[0])
+        f = [(i*n+j, i*n+j+1, (i+1)*n+j+1, (i+1)*n+j) for i in range(len(rows_) - 1) for j in range(n - 1)]
+        if cap: f.append(tuple(range((len(rows_) - 1)*n, len(rows_)*n)))
+        return mesh(name, v, f, m, sharp)
+    mouth_, lip_, back_ = scoop(MOUTH, 1.0), scoop(MOUTH - .01, 1.0, .06), scoop(Y_FORE, 0.0, .08)
+    sheet(f"lip{s_}", [flat_list(mouth_), flat_list(lip_)], TRIM)
+    sheet(f"throat{s_}", [flat_list(lip_), flat_list(back_)], DARK)
+    end_ = scoop(2.3, 0.0, .10)
+    loops = []
+    for part, y in ((back_, Y_FORE), (end_, 2.3)):
+        a, b = part[0][0], part[2][-1]; loops.append(flat_list(part) + [(s_*x, y, z) for x, y, z in duct_wall(y, (b[0], b[2]), (a[0], a[2]))])
+    sheet(f"throat_back{s_}", loops, DARK, cap=True)
+# the engine casings stay inside the skin, and the fins' front corners stay out of the wing root
+_new = tree(body)
+for s_ in (1, -1):
+    for v in scene.collection.objects[f"nacelle{s_}"].data.vertices:
+        v.co.y = max(v.co.y, Y_END + .006); lo, hi = _up(_new, v.co.x, v.co.y), _down(_new, v.co.x, v.co.y)
+        if lo is None or hi is None: continue
+        room = .13 if .62 < abs(v.co.x) and -7.45 < v.co.y < -6.55 else .012
+        if v.co.y > -6.55: lo = max(lo, -.42)                # and above the rear bay's roof
+        v.co.z = min(max(v.co.z, lo + room), hi - .012)
+    root = [v for v in scene.collection.objects[f"vfin{s_}"].data.vertices if (abs(v.co.x) - 1.38)*ALONG[0] + (v.co.z - .12)*ALONG[1] < SEAT_U + .03]
+    def need(v):                                            # how far along the fin until this point is clear of the skin
+        for i in range(60):
+            z = _down(_new, v.co.x + s_*.005*i*ALONG[0], v.co.y)
+            if z is None or v.co.z + .005*i*ALONG[1] > z + .008: return .005*i
+        return .3
+    up_by = [(v.co.y, need(v)) for v in root]
+    for v, (y, _) in zip(root, list(up_by)):                # both faces alike, so the root stays one clean edge
+        d = max(n for at, n in up_by if abs(at - y) < .05); v.co.x += s_*d*ALONG[0]; v.co.z += d*ALONG[1]
+    print("MESH fin root lifted at most %.3f m, over the wing root" % max(n for _, n in up_by))
+
+# the 27 mm cannon, 540 rounds: a slim fairing drawn out of the skin on the right shoulder, the muzzle set back in its front, like the
+# Revoker's (owner, 2026-12-26). The barrel is level and parallel to the centre line, so it shoots where the nose points
+GUN_X, GUN_Z, GUN_TOP, GUN_W, GUN_AFT, GUN_FORE = 1.07, .250, .335, .15, 1.0, 3.32
+def gun_shape(x, y, z):                                     # the skin's height with the fairing on it
+    q = min(1.0, abs(x - GUN_X)/GUN_W)
+    return z + max(0.0, GUN_TOP - z)*(1 - q*q)**1.5*ease((y - GUN_AFT)/1.1)*ease((GUN_FORE + .10 - y)/.12)
+bm = bmesh.new(); bm.from_mesh(body.data)
+on_skin = lambda p: abs((_down(_new, p.x, p.y) or -9) - p.z) < .006
+def near_gun(f):
+    c = f.calc_center_median(); r = max((v.co.xy - c.xy).length for v in f.verts)
+    return abs(c.x - GUN_X) < GUN_W + r and GUN_AFT - r < c.y < GUN_FORE + .1 + r and c.z > -.05 and f.normal.z > .1 and on_skin(c)
+def slice_(fs, co, no): bmesh.ops.bisect_plane(bm, geom=fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}), plane_co=co, plane_no=no)
+for i in range(-9, 10): slice_([f for f in bm.faces if near_gun(f)], (GUN_X + GUN_W*i/9, 0, 0), (1, 0, 0))
+for y in [GUN_AFT + .06*i for i in range(38)] + [GUN_FORE - .02 + .012*i for i in range(11)]: slice_([f for f in bm.faces if near_gun(f)], (0, y, 0), (0, 1, 0))
+for v in [v for v in bm.verts if abs(v.co.x - GUN_X) < GUN_W and GUN_AFT < v.co.y < GUN_FORE + .1 and on_skin(v.co)]:
+    v.co.z = gun_shape(v.co.x, v.co.y, v.co.z)
+    for e in v.link_edges: e.smooth = True
+BORE = .046
+front_ = lambda f: GUN_FORE - .03 < f.calc_center_median().y < GUN_FORE + .1 and abs(f.calc_center_median().x - GUN_X) < .1 and f.calc_center_median().z > GUN_Z - .09
+ring_ = [(math.cos(2*math.pi*(i + .5)/16), math.sin(2*math.pi*(i + .5)/16)) for i in range(16)]
+for c, q in ring_: slice_([f for f in bm.faces if front_(f)], (GUN_X + BORE*c, 0, GUN_Z + BORE*q), (c, 0, q))
+bm.normal_update()
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if front_(f) and all((f.calc_center_median().x - GUN_X)*c + (f.calc_center_median().z - GUN_Z)*q < BORE for c, q in ring_)], context="FACES")
+_port = [e for e in bm.edges if e.is_boundary and all(abs(v.co.x - GUN_X) < .06 and GUN_FORE - .05 < v.co.y < GUN_FORE + .12 and v.co.z > .18 for v in e.verts)]
+print("MESH gun port edges", len(_port))
+pv = [tuple(v.co) for e in _port for v in e.verts]
+mesh("gun_port", pv + [(x, GUN_FORE - .45, z) for x, _, z in pv], [(i, i+1, i+1+len(pv), i+len(pv)) for i in range(0, len(pv), 2)], INSIDE)
+bm.to_mesh(body.data); bm.free()
+grid("gun_muzzle", [[(GUN_X + r*math.cos(math.pi*i/8), y, GUN_Z + r*math.sin(math.pi*i/8)) for i in range(16)] for y, r in ((GUN_FORE - .44, .030), (GUN_FORE - .02, .030), (GUN_FORE - .02, .019), (GUN_FORE - .3, .019))], METAL)

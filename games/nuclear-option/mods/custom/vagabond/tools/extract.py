@@ -5,7 +5,7 @@ warnings.filterwarnings("ignore")
 UnityPy.config.FALLBACK_UNITY_VERSION = "6000.3.28f1"
 env = UnityPy.load(sys.argv[1] + "/resources.assets")
 # looked up by prefab name: path ids shift when the game updates
-want = {"VTOLTrainer1": "vagrant", "Multirole1": "multirole1", "SmallFighter1": "smallfighter1", "AAM2": "scythe", "AAM3": "irm_s2",
+want = {"VTOLTrainer1": "vagrant", "Multirole1": "multirole1", "SmallFighter1": "smallfighter1", "Fighter1": "fighter1", "AAM2": "scythe", "AAM3": "irm_s2",
         "AAM2_triple_internal": "rack_front", "AAM2_double_internal": "rack_rear",   # Scythe racks: bays
         "AAM2_double": "rack_inner", "AAM2_single": "rack_outer"}                  # and wing pylons
 

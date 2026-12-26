@@ -69,9 +69,7 @@ Owner chose this over wire mocks: smaller openings, nothing stowed in the exhaus
   fairings have straight edges instead of waves. The owner has not yet judged it.
 - The deck and fairings have not been reshaped round the lips; the owner has not yet judged the blend.
 - In game: five plate rotations and one vane per engine; not started.
-- Fin roots (owner chose the flat seat): each fairing has a flat face square to its fin (`SEAT_U` in `src/build.py`),
-  the fin root is cut flat 15 mm above it so it can pivot, and the deck shelf is tucked under. The fins do not move yet.
-- One fairing per side (`FAIR` in `src/build.py`) carries the V fin roots aft.
+- Fin roots, nozzle surrounds and the belly panel were rebuilt as one skin in v71, see section 2.
 - The lift fan exhaust points straight down whenever it is open, and angles 20° forward (110°) only to go backwards.
   Its louvre vanes are built (v35: `vanes`, `REVERSE` in `src/build.py`); the owner has not yet judged them.
 - Earlier versions are only in `out/mockup/` on the desktop (`out/` is not in git), as are the renders and the
@@ -102,12 +100,39 @@ Centre valley 13 cm deep and 0.9 m wide on `belly_aft`, from behind the rear bay
 - v61: tail panel welded into `body` as one skin; the valley starts at y -6.45, clear of the rear bay doors.
 - v62: all weapon bay doors dead flat: the skin under them is pressed onto a plane before cutting (`iron()`).
 - v63: levelled the 2 cm swell that left just behind the rear bay doors.
+- v64: the v63 levelling had clamped the start of the roll flat, leaving a hard break. The belly now rolls into the rise
+  from the door ends over 0.70 m (`CURVE`). Clip and gear checks pass.
+- v65: the V-shaped centre valley read as a dent (owner). Now a rounded, smooth-shaded trough (`DIMPLE_*`) fading in from
+  the flat bottom between the engine humps. Clip and gear checks pass.
+- v66: the belly tail is lofted from cross-sections from the rear bay doors aft (`SECTION` in `src/build.py`), replacing
+  the clamped ramp and pushed-in valley: two rounded engine humps and a soft valley. Clip and gear checks pass.
+  Owner: "looks much better" (2026-12-26).
 
 ## 2. Blending (engine intake direction, owner, 2026-12-25)
 
 The whole airframe blends like the F-35, **wings included**: smooth, and still stealthy.
 
-What is wrong now:
+**Built in v71 (stages 2, 3 and 4 of the owner's list), owner: "that is one sexy looking jet" (2026-12-26).** Fine tuning continues.
+- `src/skin.py`: the fuselage from y 2.95 to the nozzles is one welded skin lofted from cross-sections (spine, shoulder, wing
+  root, side face, belly). No old surfaces are left inside it.
+- Each wing is its own closed part from a flat rib at x 2.2 (`X_JOINT`) outwards, sharing the rib's points; the game's jets
+  split theirs at about the same place. The main wheel wells are in the fuselage. The build prints buried faces and overlap.
+- Side face: one shallow taper from intake to nozzles, never over 5 degrees (`FACE_X`), its top edge running down to the wheel
+  well in one line (`by_wheel`). This moved each side missile 20 cm inboard and 3 cm down, and the side doors' tops 6 cm down.
+- The belly goes from flat to the nose's round shape over 1.75 m (`belly_z`); over 0.4 m it showed as a bump.
+- Tail: the fin supports are now body shelves that grow out of the wing's trailing edge (`trail_y`) and end in a point; the
+  centre wall is a body wedge between the nozzles. Each paddle sits between two of these (`prong`), and the skin ends on the
+  paddles' own curve (`paddle_z`). `boom`, `wall_mid`, `body_deck` and `belly_aft` are gone from the finished model.
+- Fins stay separate, on a flat seat (`plane`). The root's front corner is clipped, but **they cannot turn yet**: about 5 to
+  9 degrees one way and none the other before the root's front meets the wing root. Moving fins need a bigger clip there.
+- Cannon: Revoker-style fairing drawn out of the skin on the right forward shoulder, barrel level and straight (`GUN_*`),
+  muzzle at y 3.3. The old slot is gone.
+- Engine casings no longer cut through the rear bay's roof or the hinge blocks.
+- For destructible parts the fuselage itself still needs splitting (nose, middle, tail); not started.
+
+The list below is what was wrong before that.
+
+What was wrong:
 - The intake reads as a box stuck on the side. It is a separate mesh (`cheek1`, `cheek-1` in `src/front.py`) pushed
   into the body, so there is a hard crease wherever the two meet.
 - Its flat top, side and bottom faces meet at sharp edges along its whole length.
@@ -134,9 +159,9 @@ It shows how the masses could flow, but rounds off the stealth edges, seals the 
 light and canopy frame.
 
 ## 3. Cuts and fit (what the new skin must keep working)
-- Side weapon bays and cannon slot, which are cut from the intake now.
-- Main wheel wells: the intake's tail is squeezed inboard of them (`TUCK_*` in `src/build.py`, `|x| <= 1.23`) so the
-  rising wheel clears it, and the wheel doors are trimmed to match. The wheel doors stay shaped (owner: looks cooler).
+- Side weapon bays, cut from the body.
+- Main wheel wells: the side face stays inboard of them (`FACE_X` in `src/skin.py`, `|x| <= 1.2`) so the rising wheel
+  clears it. The wheel doors stay shaped (owner: looks cooler).
 - Lift fan doors and duct; the fan must not show through the deck.
 - Clip check at 0 hits, and `GEAR main folded` with nothing out above or below the skin.
 - Canopy: it is the Vortex's own (`src/front.py`, position repeated in `unity/Editor/VagabondMod.cs`). Its rear arch
@@ -153,3 +178,19 @@ light and canopy frame.
 ## 4. Later
 - The tops of the Vagrant's main gear struts show through the wing roots in game; goes with the gear work.
 - Other open shape items are listed in `STATE.md`.
+
+## Owner's list (2026-12-26)
+Stages, a build and the owner's check after each: **1** belly bays and stores (built, v68 with the broken fan door seam closed, awaiting verdict), **2** body
+blending (wing root line, shoulder line, side fairings), **3** tail (fin shelves, nozzles), **4** gun; 2 to 4 built together in v71, owner likes it, fine tuning.
+The owner wants Opus for stages 2 and 3. Do not start a stage until told.
+- [ ] (built v71) Ragged line where the wing root blend meets the wing, both sides.
+- [ ] (built v71) Shoulder line along the upper side, canopy to engine hump; smudged dent at its aft end.
+- [ ] (built v71) Nozzle area rough: tidy the moving parts, keeping them separate.
+- [ ] (built v71) V fins the Ifrit's way (owner): the side supports become part of the body, a tapered shelf flowing from the flank
+      and ending in a point; each fin stays all-moving, tight on its flat pivot seat, no daylight under it.
+- [ ] (built v71) Gun: Revoker-style fairing, right side, forward shoulder, firing level and straight (`tools/gun_mockup.py`).
+- [x] Belly bays cut like the Ifrit's, side bays in place; owner: "looks good" (`tools/bay_mockup.py`). Front aft point
+      28 cm, not 48, so the stores clear. Seams about 3 cm, replacing the equal 10 cm ones.
+- [x] Belly stores spread wider, joint unmoved (`tools/load_mockup.py`). Rear stays at **2 Scythes** (owner).
+- [ ] (built v71) Underside: the side fairing that holds the side bay juts out like a pod, with a lumpy kink at its aft end. Blend
+      it smoothly into the belly and wing root, both sides, nothing sticking out (stealth). Side bays stay in place.
