@@ -21,10 +21,22 @@ Changes of 2026-12-24 (these replace the Vortex swivel nozzle above):
 - Ifrit weapon bay layout: front, rear and two side bays.
 - Fuselage stretched 2.6 m behind the lift fan (about 17 m long) to fit the bays. It was 4.3 m (about 18.5 m), then shortened to look better.
 
-## Where it stands (v63)
-v63 (2026-12-26). Full build: clip check 0 hits, gear fold check 0 points outside. Nothing since 0.3.1 is in the
+## Where it stands (v79)
+v79 (2026-12-26). Full build: clip check 0 hits, gear fold check 0 points outside, no open edges. Nothing since 0.3.1 is in the
 installed mod or tested in game; `docs/` renders and `.blend` are old. The owner reviews `out/vagabond.blend` in Blender
 (File > Revert after a build). Details per version in `PLAN.md`, which also holds the stealth weak-spot todo.
+
+Since v63:
+- Fuselage lofted as one skin from spine to belly (`src/skin.py`, v71); wings and fins stay separate parts.
+- The canopy is the Vortex's exact part; the spine and nose rise to meet it (v75).
+- Doors (v77): the same 3 mm gap all round, dark seals behind (`fit_door`), hinges along each door's own edge (`hinge_line`).
+  Rule from the owner: contact is fine, visible clipping is not. Inside, some door parts touch by up to about 5 mm partway open.
+- The cyan light strips along the nose are gone (owner, v77).
+- The divider between the nozzles ends flush with the fins, with faceted sides and a thin cut-corner end (v79).
+
+Waiting on the owner: whether the V fins should move in game (recommended: yes, with a small notch at each fin root's front corner).
+Next after that: split the fuselage into nose, middle and tail for destructible parts.
+Hover thrust: vents open about 0.19 m2 a side; a rough estimate says enough, but weight and engine figures are not set.
 
 Since v38, in the model:
 - Exhausts: KR-67-style hood and keel paddles with hinge fairings flush to the body; side vents with diamond doors.
@@ -33,7 +45,6 @@ Since v38, in the model:
 - Wing root blend (`ROOT_EDGE`, `cheek_ring`).
 - Belly: rounded ramp up to the exits, centre valley (`DIMPLE_*`), tail panel welded into `body`.
 
-Last asked of the owner: whether the mark behind the rear bay doors is gone after the v63 levelling.
 Open: curved duct hiding the fan; gun port door.
 
 ## Earlier (v38)
@@ -101,7 +112,8 @@ Bump `VERSION` for each new design round; it is stamped on every image. `WIRE=1 
 | File | Role |
 |---|---|
 | `src/build.py` | Body keys, booms, fins, door/bay cuts, VTOL pose, clip check, renders |
-| `src/front.py` | Canopy (the Vortex's, from `stock/`), side intakes, bumps, nose light strip |
+| `src/front.py` | Canopy (the Vortex's, from `stock/`), side intakes, bumps |
+| `src/skin.py` | The one-piece fuselage skin, intake lips, cannon, tail divider |
 | `src/wing.py` | One-piece wing outline and thickness |
 | `src/common.py`, `src/blender_tools.py` | Materials, lofting, studio lighting |
 | `tools/extract.py` | Game meshes to `stock/*.pkl` |
@@ -114,7 +126,7 @@ Bump `VERSION` for each new design round; it is stamped on every image. `WIRE=1 
 - Game object names: `VTOLTrainer1` = VT-7 Vagrant, `Multirole1` = Ifrit, `SmallFighter1` = Vortex.
 - Vortex swivel comes from its `SwivelDuctSystem` component: three bearings, nozzle vanes, retract panel,
   upper fan door (60 deg). Exhaust goes from straight aft to straight down (about 5 deg aft).
-- The belly fan doors are not in that component; their 70 deg opening is our own choice.
+- The belly fan doors are not in that component; their 63 deg opening is our own choice.
 - Nothing has been tested in the game. The clip check does not cover the game's own parts against each other.
 
 ## Sharing

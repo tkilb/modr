@@ -9,7 +9,7 @@ make_materials()
 for m in (SKIN, TRIM, METAL):
     for l in list(m.node_tree.links):
         if l.to_socket.name == "Roughness": m.node_tree.links.remove(l)
-INSIDE = mat("inside", (0.02, 0.022, 0.027), 0.4, 0.65)
+INSIDE = mat("inside", (0.02, 0.022, 0.027), 0.4, 0.65); INSIDE.diffuse_color = (.02, .022, .027, 1)   # dark in the solid view too
 
 # only the lift fan blades come from the Vortex; the landing gear is the Vagrant's
 def stock(key): return pickle.load(open(os.path.join(ROOT, "stock", key + ".pkl"), "rb"))
@@ -108,8 +108,6 @@ def tail_ring(y):                                        # a thin lip over the n
     up = [(x, y, z) for x, z in deck_upper(y)]
     return up + [(-1.06, y, .15), (1.06, y, .15)]
 grid("body_deck", [tail_ring(y) for y in (-4.45, -4.57, -4.69)], SKIN, sharp=25)
-chine_strip([(k[0], k[1] + bulge(k[0], k[4]), k[2], k[3], k[4]) for k in map(nose_hull, spline(F)) if 4.1 < k[0] < 7.45],
-            lip=(1.58, 3.7 + .40, -.06))              # the nose light runs over the bump onto the intake lip
 
 # V fins (Ifrit angle and outline). SEAT_U: where each pivots on its fairing, measured along the fin from its datum
 SEAT_U = -.26
@@ -358,6 +356,10 @@ def cut(planes, inside, keep_as=None, obj=None):
         for f in sel: faces.append(tuple(range(i, i+len(f.verts)))); i += len(f.verts)
         part = mesh(keep_as, v, faces, SKIN)
     bmesh.ops.delete(bm, geom=sel, context="FACES_ONLY")
+    while True:                                            # strips of no width along a seam between two openings showed as broken lines
+        thin = [f for f in bm.faces if f.calc_area() < 1e-7 and all(len(e.link_faces) == 1 for e in f.edges if e.calc_length() > 1e-4)]
+        if not thin: break
+        bmesh.ops.delete(bm, geom=thin, context="FACES")
     # the planes ran on across the whole skin: join the faces they split outside the opening, or the slivers glint
     bmesh.ops.dissolve_edges(bm, edges=[e for e in bm.edges if not e[was] and len(e.link_faces) == 2], use_verts=False)
     bmesh.ops.dissolve_verts(bm, verts=[v for v in bm.verts if len(v.link_edges) == 2 and len(v.link_faces) == 2
@@ -409,14 +411,18 @@ def belly_door(ends, s_, name):
                lambda c: c.z < -.3 and in_outline(c, pts), name)
 door_L = belly_door(FAN_END, -1, "fan_door_L")
 door_R = belly_door(FAN_END, 1, "fan_door_R")
+TILT = {}                                                 # each door's own hinge direction
+def hinge_line(o, pts, inset=.010):                      # along the door's own edge and a little inside it, like an offset hinge: the edge
+    pts = sorted(pts, key=lambda p: p.y); a, b = pts[0], pts[-1]                  # then swings clear of the skin, however the side tapers
+    axis = (b - a).normalized(); mid = sum(pts, Vector())/len(pts)
+    way = sum((v.co for v in o.data.vertices), Vector())/len(o.data.vertices) - mid; way -= axis*way.dot(axis)
+    way.normalize(); out = axis.cross(way)
+    if out.dot(mid - Vector((0, mid.y, -.2))) < 0: out = -out                 # and no deeper than the edge's outermost point: a curved
+    TILT[o.name] = axis; return mid + way*inset + out*max((p - mid).dot(out) for p in pts)     # edge then swings into the opening, not the skin
 def edge(o, axis, value):
     pts = [v.co for v in o.data.vertices if abs(v.co[axis]-value) < 0.01]; return sum(pts, Vector()) / len(pts)
-hinge_top, hinge_L, hinge_R = edge(top_door, 1, Y0), edge(door_L, 0, -BH), edge(door_R, 0, BH)
+hinge_top = edge(top_door, 1, Y0); hinge_L, hinge_R = (hinge_line(d, [v.co.copy() for v in d.data.vertices if abs(v.co.x - x) < 1e-3], .021) for d, x in ((door_L, -BH), (door_R, BH)))
 hinge_top.z = max(v.co.z for v in top_door.data.vertices if abs(v.co.y-Y0) < 0.01) + 0.012
-for d in (top_door, door_L, door_R):                          # panel gap
-    for i in (0, 1):
-        lo = min(v.co[i] for v in d.data.vertices); hi = max(v.co[i] for v in d.data.vertices)
-        for v in d.data.vertices: v.co[i] = (lo+hi)/2 + (v.co[i]-(lo+hi)/2)*(1 - 0.04/(hi-lo))
 def wall(z, n=64): return [(0.63*math.cos(2*math.pi*i/n), (Y0+Y1)/2 + 0.70*math.sin(2*math.pi*i/n), z) for i in range(n)]
 over = [tree(body), tree(top_door)]                          # the deck drops towards the sides: the rim stays under it
 def under_deck(x, y):
@@ -452,12 +458,15 @@ def walls(name, part, depth, skip, m=INSIDE):
         a, b = e.verts[0].co.copy(), e.verts[1].co.copy()
         if len(e.link_faces) != 1 or skip(a, b): continue
         i = len(v); v += [tuple(a), tuple(b), tuple(depth(b)), tuple(depth(a))]; f.append((i, i+1, i+2, i+3))
-    bm.free(); mesh(name, v, f, m)
+    bm.free()
+    if m is INSIDE: mesh(name, v, f, m); return
+    edge_, deep = [], []                                    # light paint showed in the door gap: the first 5 cm are dark
+    for k in range(0, len(v), 4):
+        a, b, c, d = map(Vector, v[k:k+4]); e, g = (q + (r - q)*min(.5, .05/max((r - q).length, 1e-6)) for q, r in ((a, d), (b, c)))
+        edge_ += [tuple(q) for q in (a, b, g, e)]; deep += [tuple(q) for q in (e, g, c, d)]
+    mesh(name, deep, f, m); mesh(name.replace("bay_well", "bay_welledge"), edge_, f, INSIDE)
 def add_door(d, axis, hinge_value, turn, centre, width):
-    pts = [v.co for v in d.data.vertices if abs(v.co[axis]-hinge_value) < 0.012]
-    hinge = sum(pts, Vector()) / len(pts); hinge.y = 0
-    for v in d.data.vertices:                                 # panel gap
-        v.co[axis] = centre + (v.co[axis]-centre) * (1 - 0.02/width)
+    hinge = hinge_line(d, [v.co.copy() for v in d.data.vertices if abs(v.co[axis]-hinge_value) < 1e-3])
     bay_doors.append((d, hinge, turn))
 def store(key):                                        # a game weapon mesh, centred, to prove it fits
     parts = stock(key); pts = [Vector(q) for p in parts for q in p["v"]]
@@ -496,8 +505,6 @@ for s_ in (1, -1):
         pts = [v.co for v in d.data.vertices if abs(v.co.x - s_*edge) < 2e-3]
         a, b = min(pts, key=lambda p: p.y).copy(), max(pts, key=lambda p: p.y).copy()
         centre = sum((v.co for v in d.data.vertices), Vector())/len(d.data.vertices)
-        for v in d.data.vertices:                            # panel gap
-            v.co.x = centre.x + (v.co.x - centre.x)*(1 - .006/(xb - xa)); v.co.y = centre.y + (v.co.y - centre.y)*(1 - .006/(VB - VA))
         a.z -= .02; b.z -= .02                               # offset hinge, so the opening edge clears the skin
         sign = min((1, -1), key=lambda g: (about(a, (b - a).normalized(), g*30) @ centre).z)
         vent_doors.append((d, a, (b - a).normalized(), sign*60))
@@ -544,7 +551,6 @@ for s_ in (1, -1):
 well_doors = []
 TOOTH = math.tan(math.radians(30))                       # door ends point outwards at about the Ifrit's angle
 WX0, WX1, WY0, WY1 = 1.22, 1.975, -5.65, -3.40
-DOOR_GAP = .036                                             # door edge to fairing, before the 3% panel gap
 for i, s_ in enumerate((1, -1)):
     x0, x1 = sorted((s_*WX0, s_*WX1))
     tip = TOOTH * (WX1-WX0)/2                                   # the corners stay at WY0 and WY1: the gear needs that much
@@ -559,9 +565,8 @@ for i, s_ in enumerate((1, -1)):
     for k, yy in enumerate((-5.25, -4.55)):                     # roof ribs, clear of the folded wheel
         line = [ceil(Vector((s_*(WX0 + .03 + (WX1-WX0-.06)*j/8), yy, -9))) for j in range(9)]
         grid(f"fan_duct_bay_wellrib{s_}_{k}", [[(p.x, p.y-.015, p.z-.001), (p.x, p.y+.015, p.z-.001), (p.x, p.y+.015, p.z-.022), (p.x, p.y-.015, p.z-.022)] for p in line], WELL, sharp=25)
-    edge_ = [v.co for v in d.data.vertices if abs(v.co.x - s_*WX1) < 0.02]
-    hinge = sum(edge_, Vector()) / len(edge_); hinge.y = 0
-    for v in d.data.vertices: v.co.x = s_*(WX0+WX1)/2 + (v.co.x - s_*(WX0+WX1)/2)*0.97        # panel gap
+    hinge = hinge_line(d, [v.co.copy() for v in d.data.vertices if abs(v.co.x - s_*WX1) < 1e-3])
+    hinge += Vector((s_*.014, 0, .040)); TILT[d.name] = Vector((0, 1, 0))     # level and high: the folding wheel only just passes the open door
     well_doors.append((d, hinge, -s_*104))
 
 # nose gear well: one long door a side, hinged on its outer edge, open while the gear is down
@@ -579,19 +584,14 @@ for s_ in (1, -1):
         inner = lambda a, b: abs(a.x) < 1e-3 and abs(b.x) < 1e-3
         walls(f"fan_duct_bay_wellnose{part}{s_}", d, ceil, inner, WELL)
         mesh(f"fan_duct_bay_wellnoseroof{part}{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], WELL)
-        edge_ = [v.co for v in d.data.vertices if abs(v.co.x - s_*NW) < 0.012]
-        hinge = sum(edge_, Vector()) / len(edge_); hinge.y = 0
-        # the hinge line sits a little inboard of and above the skin edge, like an offset hinge, so that the open door's
-        # edge ends up just inside the belly: otherwise it shows daylight where the belly curves up to the nose
-        hinge.x, hinge.z = s_*.191, hinge.z + .006
-        for v in d.data.vertices: v.co.x *= 0.97                           # panel gap at the hinge only: the doors meet in the middle
+        hinge = hinge_line(d, [v.co.copy() for v in d.data.vertices if abs(v.co.x - s_*NW) < 1e-3])
         well_doors.append((d, hinge, -s_*98))
     for k, yy in enumerate((3.5, 4.1, 4.65)):
         grid(f"fan_duct_bay_wellnoserib{s_}_{k}", [[(x, yy-.015, NCEIL-.001), (x, yy+.015, NCEIL-.001), (x, yy+.015, NCEIL-.025), (x, yy-.015, NCEIL-.025)] for x in (s_*.005, s_*(NW-.02))], WELL, sharp=25)
 
 # every door gets real thickness, inwards from the skin, so that it does not look like a sheet of paper when open
 DOOR_T = .025
-def thicken(o, inward):                                  # inward: from a point on the door towards the inside
+def thicken(o, inward, T=DOOR_T, square={}):                                  # inward: from a point on the door towards the inside
     bm = bmesh.new(); bm.from_mesh(o.data); bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if sum(f.calc_area() * f.normal.dot(inward(f.calc_center_median())) for f in bm.faces) > 0:
@@ -603,9 +603,10 @@ def thicken(o, inward):                                  # inward: from a point 
         if not any(len(e.link_faces) == 1 for e in v.link_edges): return Vector()
         d = sum((f.calc_center_median() for f in v.link_faces), Vector()) / len(v.link_faces) - v.co
         d -= out[v] * d.dot(out[v])
-        return d.normalized() * min(DOOR_T, d.length*.5)
+        d = d.normalized() * min(T, d.length*.5); w = square.get(v.index)       # but not at the seam between two doors:
+        return d - w*d.dot(w) if w else d                                        # that edge stays square, so little shows past it
     inset = {v: bevel(v) for v in bm.verts}
-    inner = {v: bm.verts.new(v.co - out[v]*DOOR_T + inset[v]) for v in list(bm.verts)}
+    inner = {v: bm.verts.new(v.co - out[v]*T + inset[v]) for v in list(bm.verts)}
     skin = list(bm.faces)
     back = [bm.faces.new([inner[v] for v in reversed(f.verts)]) for f in skin]
     for e in rim: back.append(bm.faces.new((e.verts[0], e.verts[1], inner[e.verts[1]], inner[e.verts[0]])))
@@ -614,21 +615,89 @@ def thicken(o, inward):                                  # inward: from a point 
     for f in back: f.material_index = k
     bm.to_mesh(o.data); bm.free()
 axis_point = lambda c: Vector((0, c.y, -.2))             # the fuselage centre line
-for o in [d for d, _, _ in well_doors] + [d for d, _, _ in bay_doors] + [door_L, door_R, top_door]:
-    flat = o.name.startswith(("well_door", "fan_door"))  # belly and deck doors: inwards is straight up or down
-    thicken(o, (lambda c: Vector((0, 0, -1 if o is top_door else 1))) if flat else (lambda c: axis_point(c) - c))
-
-# a lip inside the right fan door covers the centre seam: the louvre vanes showed through it as a broken line
-def lip(door):
-    ys = [v.co.y for v in door.data.vertices if v.co.x < .035]
-    on = lambda x, y: tree(door).ray_cast(Vector((x, y, -3)), Vector((0, 0, 1)))[0]
-    ys = [min(ys) + .03 + i*(max(ys) - min(ys) - .06)/24 for i in range(25)]
-    zs = [on(.03, y).z + .032 for y in ys]                  # just above the door's own thickness
-    bm = bmesh.new(); bm.from_mesh(door.data)
-    rows = [[bm.verts.new((x, y, z)) for x in (-.03, .03)] for y, z in zip(ys, zs)]
-    for a, b in zip(rows, rows[1:]): bm.faces.new((a[0], a[1], b[1], b[0]))
-    bm.to_mesh(door.data); bm.free()
-lip(door_R)
+# Shut doors must not show gaps (owner, 2026-12-26): every door is trimmed by the same few millimetres all round, a dark seal sits
+# behind that gap inside the opening, and one door of each pair carries a strip behind the seam between them
+GAP = .003
+def rim(o, inward):                                      # the door's edge: its edges, the way out of the skin and the way in along it
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.dissolve_degenerate(bm, dist=2e-4, edges=bm.edges)
+    border = [v for v in bm.verts if any(len(e.link_faces) == 1 for e in v.link_edges)]; into = {}; edge_of = [e for e in bm.edges if len(e.link_faces) == 1]
+    for v in set(bm.verts) - set(border):                 # points just inside the edge would fold over when it is trimmed: they join it
+        near = min(border, key=lambda b: (b.co - v.co).length)
+        gap = min((v.co - e.verts[0].co.lerp(e.verts[1].co, min(1, max(0, (v.co - e.verts[0].co).dot(e.verts[1].co - e.verts[0].co)/max(e.calc_length()**2, 1e-12))))).length for e in edge_of)
+        if gap < .014 and (near.co - v.co).length < .06: into[v] = near
+    def bend(v):                                          # how sharp a corner of the edge is
+        p, q = [e.other_vert(v).co - v.co for e in v.link_edges if len(e.link_faces) == 1][:2]; return math.pi - p.angle(q, math.pi)
+    for e in edge_of:                                     # and so do doubled points along the edge; the true corners stay
+        a, b = sorted(e.verts, key=bend)
+        if e.calc_length() < .012 and a not in into and b not in into and a not in into.values(): into[a] = b
+    into = {a: into.get(b, b) for a, b in into.items()}
+    bmesh.ops.weld_verts(bm, targetmap=into)
+    bm.verts.index_update(); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if sum(f.calc_area()*f.normal.dot(inward(f.calc_center_median())) for f in bm.faces) > 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.normal_update(); edges, ways, each = [], {}, {}
+    for e in bm.edges:
+        if len(e.link_faces) != 1: continue
+        a, b = e.verts; f = e.link_faces[0]; d = (b.co - a.co).normalized(); n = f.normal.cross(d)
+        if n.dot(f.calc_center_median() - a.co) < 0: n = -n
+        edges.append((a.index, b.index)); each[a.index, b.index] = n; ways.setdefault(a.index, []).append(n); ways.setdefault(b.index, []).append(n)
+    def mitre(ns): return ns[0].copy() if len(ns) < 2 else (ns[0] + ns[1])/max(.35, 1 + ns[0].dot(ns[1]))
+    bm.verts.ensure_lookup_table(); co = {i: bm.verts[i].co.copy() for i in ways}
+    return bm, edges, co, {i: bm.verts[i].normal.copy() for i in ways}, {i: mitre(n) for i, n in ways.items()}, each, mitre
+def strip(rows, runs):                                   # closed box sections along runs of points; rows[i]: its four corners
+    v, f, at = [], [], {}
+    for i, r in rows.items(): at[i] = len(v); v += [tuple(q) for q in r]
+    ends = {}
+    for a, b in runs:
+        ends[a] = ends.get(a, 0) + 1; ends[b] = ends.get(b, 0) + 1
+        f += [(at[a] + k, at[a] + (k+1) % 4, at[b] + (k+1) % 4, at[b] + k) for k in range(4)]
+    return v, f + [tuple(at[i] + k for k in range(4)) for i, n in ends.items() if n == 1]
+def fit_door(o, inward, T, seam=None, cover=False, wide=.03):
+    bm, edges, co, out, way, each_, mitre = rim(o, inward)
+    on_seam = lambda e: seam and all(seam(co[i]) for i in e)
+    frame = [e for e in edges if not on_seam(e)]; used = {i for e in frame for i in e}
+    side = {}
+    for a, b in frame:
+        for i, ns in ((a, n_ := each_[a, b]), (b, n_)): side.setdefault(i, []).append(ns)
+    along = {i: mitre(n) for i, n in side.items()}; line = [e for e in edges if on_seam(e)]; across = {i: each_[e] for e in line for i in e}
+    for a, b in line:                                    # both doors' seals meet exactly on the seam
+        for i, j in ((a, b), (b, a)):
+            if i in along:
+                d = (co[j] - co[i]).normalized(); along[i] = d / max(.25, d.dot(along[i]))
+    rows = {i: [co[i] - out[i]*z + along[i]*w for w, z in ((0, T + .004), (wide, T + .004), (wide, T + .008), (0, T + .008))] for i in used}
+    kind = "bay_well" if o.name.startswith("well") else "bay" if o.name.startswith("bay") else ""
+    mesh(f"fan_duct_{kind}_seal_{o.name}", *strip(rows, frame), INSIDE)
+    cut_ = {}
+    if cover:                                            # it stops short of the seals at both ends
+        pts = sorted({i for e in line for i in e}, key=lambda i: co[i].y)
+        def stop(i, g, h):                               # where the seals' inner edges reach a strip of half width h
+            n = side[i][0]; return co[i].y + g*((wide - h*n.dot(across[i]))/max(.25, abs(n.y)) + .006)
+        half = .007; lift = T + .004         # wide enough that no line of sight passes it, clear of the other door
+        (y0, y1), (t0, t1) = ((stop(pts[0], 1, h), stop(pts[-1], -1, h)) for h in (half, .001))
+        def at(y):
+            j = next(j for j in range(len(pts) - 1) if co[pts[j+1]].y >= y); a, b = pts[j], pts[j+1]; u = (y - co[a].y)/max(co[b].y - co[a].y, 1e-9)
+            mid = min(pts[1:-1] or pts, key=lambda i: abs(co[i].y - y)); return co[a].lerp(co[b], u), out[mid], way[mid]
+        ys = [(t0, .001), (y0, half)] + [(co[i].y, half) for i in pts if y0 + .01 < co[i].y < y1 - .01] + [(y1, half), (t1, .001)]
+        cut_ = {k: [c - n*z + w*x for x, z in ((-h, lift), (h, lift), (h, lift + .003), (-h, lift + .003))] for k, (y, h) in enumerate(ys) for c, n, w in [at(y)]}
+    for i in co: bm.verts[i].co += way[i]*GAP
+    bm.to_mesh(o.data); bm.free(); thicken(o, inward, T, across)
+    if cover:
+        v, f = strip(cut_, [(k, k + 1) for k in range(len(cut_) - 1)]); bm = bmesh.new(); bm.from_mesh(o.data); q = [bm.verts.new(p) for p in v]
+        fs = [bm.faces.new([q[i] for i in g]) for g in f]; bmesh.ops.recalc_face_normals(bm, faces=fs)
+        for g in fs: g.material_index = len(o.data.materials) - 1
+        bm.to_mesh(o.data); bm.free()
+up, down = lambda c: Vector((0, 0, 1)), lambda c: Vector((0, 0, -1))      # inwards, for belly and deck doors
+centre_line = lambda p: abs(p.x) < 1e-3
+for o, z, lean, way_in in ((top_door, -.045, 0, down), (door_L, .045, .014, up), (door_R, .045, .014, up)):    # the fan's openings have no walls
+    bm, _, co, _, way, *_ = rim(o, way_in); bm.free()                    # of their own; these lean back from the swinging doors
+    def foot(p): return p + Vector((0, 0, z)) - way[min(co, key=lambda i: (co[i] - p).length)]*lean
+    walls(f"fan_duct_rim_{o.name}", o, foot, lambda a, b: o is not top_door and centre_line(a) and centre_line(b))
+fit_door(top_door, down, DOOR_T)
+for o in (door_L, door_R): fit_door(o, up, DOOR_T, centre_line, o is door_R)
+for o, _, _ in well_doors: fit_door(o, up, DOOR_T, centre_line if "nose" in o.name else None, o.name == "well_door_nose1", .012)
+for o, _, _ in bay_doors:
+    if "side" in o.name: fit_door(o, lambda c: axis_point(c) - c, DOOR_T, lambda p: abs(p.z - zm) < 1e-3, "low" in o.name)
+    else: fit_door(o, up, DOOR_T, centre_line, o.name.endswith("t1") or o.name.endswith("r1"))
+for o, *_ in vent_doors: fit_door(o, up, .008, lambda p: abs(abs(p.x) - (VX0 + VX1)/2) < 2e-3, o.name.endswith("_0"), .01)
 
 # the body is smooth between its sharp edges, nose included (flat faces showed as steps, owner); the doors cut from it are flat,
 # but for the curved one over the lift fan
@@ -651,16 +720,16 @@ def pose(h, bays=0, gear=0, rev=0, tv=(0, 0), pinch=0):             # tv: each e
     for o, pivot in vanes: o.matrix_world = about(pivot, Vector((1, 0, 0)), REVERSE*rev)
     shut = min(1.0, max(0.0, (gear - 0.93)/0.07))             # the wheel door closes once the leg is nearly up
     for d, hinge, turn in well_doors:
-        d.matrix_world = about(hinge, Vector((0, 1, 0)), turn*(1 - shut))
-    for d, hinge, turn in bay_doors: d.matrix_world = about(hinge, Vector((0, 1, 0)), turn*bays)
+        d.matrix_world = about(hinge, TILT.get(d.name, Vector((0, 1, 0))), turn*(1 - shut))
+    for d, hinge, turn in bay_doors: d.matrix_world = about(hinge, TILT[d.name], turn*bays)
     for upper, lower, down in zip(hoods, keels, tv):
         v = max(-TV_DEG, min(TV_DEG, down)); shut_ = CLOSE_DEG*max(h, .5*pinch)
         for o in upper: o.matrix_world = about(hinge_of(1), Vector((1, 0, 0)), shut_ + v*(1 - h))
         for o in lower: o.matrix_world = about(hinge_of(-1), Vector((1, 0, 0)), -shut_ + v*(1 - h))
     for d, a, axis, turn in vent_doors: d.matrix_world = about(a, axis, turn*h)
     top_door.matrix_world = about(hinge_top, Vector((1, 0, 0)), 60*h)
-    door_L.matrix_world = about(hinge_L, Vector((0, 1, 0)), 70*h)
-    door_R.matrix_world = about(hinge_R, Vector((0, 1, 0)), -70*h)
+    door_L.matrix_world = about(hinge_L, TILT[door_L.name], 63*h)
+    door_R.matrix_world = about(hinge_R, TILT[door_R.name], -63*h)
 def within_part(t, p):                                      # inside a closed part: an odd number of crossings upwards
     n, at, up = 0, p.copy(), Vector((.0013, .0007, 1)).normalized()
     while n < 40:
@@ -730,12 +799,19 @@ for k in range(5):                                    # reverse vanes, with the 
 for pair in [("hood1_0", "body_deck"), ("hood-1_0", "body_deck"), ("keel1_0", "body"), ("keel-1_0", "body")]:
     hits.pop(pair, None)                                    # the fixed lips are joined into the deck and belly panel
 for (a, b), v in hits.items(): print("CLIP", a, "vs", b, "at %", v)
+seals = [(o.name, tree(o)) for o in scene.collection.objects if "_seal_" in o.name]
+for k in range(21):                                   # the fan's and the vents' doors against every seal
+    pose(k/20); bpy.context.view_layer.update()
+    for o in [top_door, door_L, door_R] + [d for d, *_ in vent_doors]:
+        t = tree(o, o.matrix_world.copy())
+        for name, b in seals:
+            if t.overlap(b): print("CLIP seal", o.name, "vs", name, "at %", k*5)
 for k in range(11):                                   # bay doors and stores, including against the gear
     pose(0, k/10); bpy.context.view_layer.update()
     gear = {n: tree(core[n]) for n in GEAR}
     for o in [d for d, _, _ in bay_doors]:
         t = tree(o, o.matrix_world.copy())
-        for name, b in list(gear.items()) + [(m.name, tree(m)) for m in missiles]:
+        for name, b in list(gear.items()) + [(m.name, tree(m)) for m in missiles] + list(static.items()) + seals:
             if t.overlap(b): hits.setdefault((o.name, name), []).append(k*10)
 for m in missiles:
     for name, b in list(static.items()) + [(n.name, tree(n)) for n in scene.collection.objects if n.name.startswith("fan_duct_bay")]:

@@ -136,6 +136,13 @@ The whole airframe blends like the F-35, **wings included**: smooth, and still s
   over the frame's notched front edge. The lift fan door is shaded smooth.
 - v76 (owner: gap wanted between canopy and lift fan door): the door's front edge is cut like the belly's fan doors and stops 12 cm
   short of the canopy frame (`FAN_FORE`); it cannot go much further aft, the fan duct starts at y 2.96.
+- v77 (owner: gaps you could see through at every door; contact is fine, visible clipping is not): every door is trimmed by the same
+  3 mm (`GAP`), with a dark seal behind the gap and a strip behind each centre seam (`fit_door`). Doors hinge along their own edge
+  (`hinge_line`), so they no longer cut into the skin; the fan doors open 63 deg, not 70. The cyan strips along the nose are gone
+  (owner).
+- v79 (owner: flush, the original shape but not boxy, stealthy): the divider between the nozzles (`divider`) ends level with the fins
+  again. Flat faces slope from a centre panel to a crisp edge down each side; the thin end has cut corners like the paddles'.
+  Rejected: v77's round tip, and v78's Ifrit beaver tail, which stuck out 50 cm further.
 - Fins stay separate, on a flat seat (`plane`). The root's front corner is clipped, but **they cannot turn yet**: about 5 to
   9 degrees one way and none the other before the root's front meets the wing root. Moving fins need a bigger clip there.
 - Cannon: Revoker-style fairing drawn out of the skin on the right forward shoulder, barrel level and straight (`GUN_*`),

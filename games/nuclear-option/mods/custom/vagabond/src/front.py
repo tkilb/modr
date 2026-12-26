@@ -26,12 +26,3 @@ def facet(y, w, top, bot, z):                          # stealth section: flat f
     for _ in range(3):
         pts = [p if i in (0, 48) else tuple((pts[i-1][k] + 2*p[k] + pts[(i+1) % n][k])/4 for k in (0, 1)) for i, p in enumerate(pts)]
     return [(x, y, z + h) for x, h in pts]
-
-def chine_strip(keys, lip=None):
-    for s in (1, -1):
-        pts = [(s*(k[1]+0.006), k[0], k[4]) for k in keys]
-        if lip: pts.append((s*(lip[0]+0.006), lip[1], lip[2]))
-        cu = bpy.data.curves.new("chine", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.012
-        sp = cu.splines.new("POLY"); sp.points.add(len(pts)-1)
-        for q, c in zip(sp.points, pts): q.co = (*c, 1)
-        cu.materials.append(GLOW); scene.collection.objects.link(bpy.data.objects.new("chine", cu))

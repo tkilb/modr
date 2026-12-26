@@ -296,16 +296,37 @@ def prong(ring, tip, y1, keep, n=14):                       # ring shrinks onto 
              for t in (i/n for i in range(n + 1)) for kx, kz in [[1 - (1 - q)*t for q in keep]]]
     for a, b in zip(rows_, rows_[1:]): stitch(faces, a, b)
     return rows_
-_mid = prong(_rim[:i1+1] + _rim[i4:], (0, EXIT_Z), FIN_END, (.85, .16))
+HOLE = (.196, .944, EXIT_Z - .185, EXIT_Z + .185)
+# the divider between the nozzles, level with the fins' ends (owner: flush, not boxy, stealthy): deck and belly run on into it without
+# a kink, flat faces slope from a centre panel to a crisp edge down each side, and its thin end has cut corners like the paddles'
+_wall = [HOLE[3] + (HOLE[2] - HOLE[3])*i/6 for i in range(7)]
+TAIL_W, TAIL_TIP, TAIL_EDGE, TAIL_CUT = .150, .065, .005, .85     # half widths before and after the cut corners, half thickness, the cut
+def divider(top, wall, low, n=20):
+    zt, zb = top[0][1], low[-1][1]; L = Y_END - FIN_END; rows_ = []
+    rise = (_last[6][-1][1] - sections[ROWS[-2]][6][-1][1])/(ROWS[-2] - ROWS[-1])*L          # the belly's own slope, carried on
+    for t in (i/n for i in range(n + 1)):
+        zu = zt + (EXIT_Z + TAIL_EDGE - zt)*t**1.6; zd = zb + rise*t + (EXIT_Z - TAIL_EDGE - zb - rise)*t*t
+        w = X_IN + (TAIL_W - X_IN)*min(1, t/TAIL_CUT); w += (TAIL_TIP - w)*max(0, (t - TAIL_CUT)/(1 - TAIL_CUT))
+        mid = (zu + zd)/2; h = max(0, 1 - t/TAIL_CUT); old = 1 - ease(t/.3)      # the side walls close to one edge where the corners start
+        def face(pts, z0, z, x0):                        # flat out to x0, then one slope down to the side's edge
+            edge_ = mid + (z - mid)*h + (TAIL_EDGE if z > mid else -TAIL_EDGE)*(1 - h)
+            return [(x*w/X_IN, z + (q - z0)*old + (edge_ - z)*max(0.0, (x - x0)/(X_IN - x0))) for x, q in pts]
+        up_, dn_ = face(top, zt, zu, top[_ip][0]), face(low, zb, zd, low[_iq][0])
+        side = [(w, up_[-1][1] + (dn_[0][1] - up_[-1][1])*(z - top[-1][1])/(low[0][1] - top[-1][1])) for x, z in wall]
+        rows_.append([(x, Y_END - L*t, z) for x, z in up_ + side + dn_])
+    for a, b in zip(rows_, rows_[1:]): stitch(faces, a, b)
+    return rows_
+_low = _rim[i4:]; _ip, _iq = (min(range(1, len(r) - 1), key=lambda i: abs(r[i][0] - .09)) for r in (_rim[:i1+1], _low))
+_mid = divider(_rim[:i1+1], [(X_IN, z) for z in _wall], _low)
 _side = prong(_rim[i2:i3+1] + [_rim[i2]], (1.20, plane(1.20)), -8.72, (.14, .14))
 faces += [tuple(_mid[-1]), tuple(_side[-1][:-1])]
-for rows_, ks in ((_mid, (i1, i1 + 1)), (_side, (0, i3 - i2))):
+for rows_, ks in ((_mid, (_ip, i1, i1 + 8, i1 + 8 + _iq)), (_side, (0, i3 - i2))):
     creases_ += [(a[k], b[k]) for a, b in zip(rows_, rows_[1:]) for k in ks]
 at_end = lambda p: (p[0], Y_END, p[1])                      # the wall round each engine's exit
-HOLE = (.196, .944, EXIT_Z - .185, EXIT_Z + .185)
 for run, z in ((_rim[i1:i2+1], HOLE[3]), (_rim[i3:i4+1], HOLE[2])):
     faces += [(at_end(a), at_end(b), (b[0], Y_END, z), (a[0], Y_END, z)) for a, b in zip(run, run[1:])]
-faces += [((a, Y_END, HOLE[2]), (b, Y_END, HOLE[2]), (b, Y_END, HOLE[3]), (a, Y_END, HOLE[3])) for a, b in ((X_IN, HOLE[0]), (HOLE[1], X_OUT))]
+faces += [((a, Y_END, HOLE[2]), (b, Y_END, HOLE[2]), (b, Y_END, HOLE[3]), (a, Y_END, HOLE[3])) for a, b in ((HOLE[1], X_OUT),)]
+faces.append(tuple([(X_IN, Y_END, z) for z in _wall[::-1]] + [(HOLE[0], Y_END, HOLE[3]), (HOLE[0], Y_END, HOLE[2])]))
 index = {}
 def vert(p, s_):
     q = (round(s_*p[0], 5) + 0.0, round(p[1], 5), round(p[2], 5))
