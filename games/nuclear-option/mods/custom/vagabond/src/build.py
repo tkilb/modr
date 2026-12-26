@@ -69,7 +69,7 @@ chine_strip([k for k in spline(F) if 3.7 < k[0] < 7.45], lip=(1.63, 3.7 + .38, -
 # the centre wall between the nozzles doubles as the centre tail
 def wall(name, x, stations):                             # station: y, half width, top z, bottom z
     grid(name, [[(x-w, y, t), (x+w, y, t), (x+w, y, b), (x-w, y, b)] for y, w, t, b in stations], SKIN, sharp=25)
-wall("wall_mid", 0, [(-4.2, .11, .22, -.20), (-4.69, .17, .19, -.40), (-5.05, .14, .12, -.34), (-5.45, .055, .04, -.10)])
+wall("wall_mid", 0, [(-4.2, .11, .22, -.20), (-4.69, .17, .19, -.23), (-5.05, .14, .12, -.19), (-5.45, .055, .04, -.10)])
 # V fins (Ifrit angle and outline)
 K = [(-0.35, -2.75, -6.05, 1.3), (2.65, -5.10, -6.20, .3), (3.05, -5.41, -6.06, .1)]
 V = [tuple(a + (b-a)*i/12 for a, b in zip(p, q)) for p, q in zip(K, K[1:]) for i in range(12)] + [K[-1]]
@@ -145,14 +145,13 @@ for o in scene.collection.objects:
 
 # the fairings beside the nozzles, in final coordinates: they carry the V fins' roots aft and close the nozzle bay
 # station: y, inner x, outer x, top z, bottom z
-FAIR = [(-4.2, .98, 1.06, .07, -.03), (-5.4, 1.00, 1.30, .08, -.10), (-6.5, 1.03, 1.37, .05, -.30), (-7.3, .96, 1.36, .01, -.48),
-        (-7.85, .96, 1.30, -.01, -.45), (-8.25, 1.02, 1.24, -.04, -.28), (-8.65, 1.12, 1.17, -.08, -.12)]
+FAIR = [(-4.2, .98, 1.06, .07, -.03), (-6.0, .99, 1.34, .05, -.26), (-7.3, .97, 1.34, .01, -.50), (-8.65, 1.12, 1.17, -.08, -.14)]
 def fair_ring(k, s):
     y, a, b, t, u = k; c, d = (b-a)*.28, (t-u)*.3            # chamfers
     pts = [(a, t-d*.5), (a+c*.5, t), (b-c, t), (b, t-d), (b, u+d), (b-c, u), (a+c*.5, u), (a, u+d*.5)]
     return [(s*x, y, z) for x, z in pts]
 for s_ in (1, -1):
-    o = grid(f"boom{s_}", [fair_ring(k, s_) for k in spline(FAIR, 8)], SKIN, sharp=25)
+    o = grid(f"boom{s_}", [fair_ring(k, s_) for k in FAIR], SKIN, sharp=25)
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
 
 # lobster nozzle (owner, 2026-12-25), in final coordinates. Top and bottom each have a fixed lip just aft of the exit
@@ -216,6 +215,31 @@ for s_ in (1, -1):
     keels.append([plate(f"keel{s_}_{k}", s_*NX, k, -1) for k in range(3)])
     tvanes.append(vane_(f"tvane{s_}", s_*NX))
 nozzles = [o for parts in hoods + keels for o in parts] + tvanes
+# one clean panel under the tail, from just behind the rear bay to the bottom lips, in place of the squeezed body skin:
+# its front edge is the body's own cross-section, its aft edge a straight line under the exits
+PANEL_Y, PANEL_TOP = -6.46, EXIT_Z
+bm = bmesh.new(); bm.from_mesh(body.data)
+def bisect(co, no, faces):
+    bmesh.ops.bisect_plane(bm, geom=faces + list({e for f in faces for e in f.edges}) + list({v for f in faces for v in f.verts}), plane_co=co, plane_no=no)
+bisect((0, PANEL_Y, 0), (0, 1, 0), bm.faces[:])
+bisect((0, 0, PANEL_TOP), (0, 0, 1), [f for f in bm.faces if f.calc_center_median().y < PANEL_Y])
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().y < PANEL_Y and f.calc_center_median().z < PANEL_TOP], context="FACES")
+edge = {}
+for v in bm.verts:
+    if abs(v.co.y - PANEL_Y) < 1e-4 and v.co.z <= PANEL_TOP + 1e-4: edge[round(v.co.x, 3)] = v.co.copy()
+bm.to_mesh(body.data); bm.free()
+front = [edge[x] for x in sorted(edge)]
+aft = [Vector((max(-.99, min(.99, q.x)), EXIT_Y + .012, EXIT_Z - .19)) for q in front]
+rows = [[tuple(a.lerp(b, i/6)) for a, b in zip(front, aft)] for i in range(7)]
+belly_aft = mesh("belly_aft", [q for row in rows for q in row],
+                 [(i*len(front)+j, i*len(front)+j+1, (i+1)*len(front)+j+1, (i+1)*len(front)+j) for i in range(6) for j in range(len(front)-1)], SKIN)
+for q in belly_aft.data.polygons: q.use_smooth = False
+under = BVHTree.FromPolygons([v.co for v in belly_aft.data.vertices], [list(q.vertices) for q in belly_aft.data.polygons])
+for o in scene.collection.objects:                         # the engine casings stay inside it
+    if o.type == "MESH" and o.name.startswith("nacelle"):
+        for v in o.data.vertices:
+            hit = under.ray_cast(Vector((v.co.x, v.co.y, -3)), Vector((0, 0, 1)))[0]
+            if hit and v.co.z < hit.z + .012: v.co.z = hit.z + .012
 
 # openings cut from the body skin
 def cut(planes, inside, keep_as=None, obj=None):
@@ -582,7 +606,8 @@ for k in range(5):                                    # reverse vanes, with the 
         for name, b in others + [(q.name, tree(q, q.matrix_world.copy())) for q, _ in vanes[i+1:]]:
             if (blade if name == "fan_duct" else t).overlap(b):
                 hits.setdefault((o.name, name), []).append(k*25)
-for pair in [("hood1_0", "body_deck"), ("hood-1_0", "body_deck")]: hits.pop(pair, None)   # the fixed top lips join the deck
+for pair in [("hood1_0", "body_deck"), ("hood-1_0", "body_deck"), ("keel1_0", "belly_aft"), ("keel-1_0", "belly_aft")]:
+    hits.pop(pair, None)                                    # the fixed lips are joined into the deck and belly panel
 for (a, b), v in hits.items(): print("CLIP", a, "vs", b, "at %", v)
 for k in range(11):                                   # bay doors and stores, including against the gear
     pose(0, k/10); bpy.context.view_layer.update()

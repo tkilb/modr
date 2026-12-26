@@ -28,7 +28,10 @@ Owner chose this over wire mocks: smaller openings, nothing stowed in the exhaus
 - One horizontal double-wedge vane across each exit tilts 15 deg with them. No vertical vanes for now (owner).
 - No yaw from the nozzles.
 - Clip check 0 hits; the fixed top lips join the rear deck and are excluded.
-- **Open:** a dark slot still shows under each nozzle. The deck, belly and fairings have not been reshaped round the lips.
+- Tail underside cleaned up: one sloped panel (`belly_aft`) from behind the rear bay to the bottom lips closes the old
+  dark slot and replaces the creased skin; engine casings stay inside it, the centre wall sits flush, and the fin
+  fairings have straight edges instead of waves. The owner has not yet judged it.
+- The deck and fairings have not been reshaped round the lips; the owner has not yet judged the blend.
 - In game: five plate rotations and one vane per engine; not started.
 - One fairing per side (`FAIR` in `src/build.py`) carries the V fin roots aft.
 - The lift fan exhaust points straight down whenever it is open, and angles 20° forward (110°) only to go backwards.
