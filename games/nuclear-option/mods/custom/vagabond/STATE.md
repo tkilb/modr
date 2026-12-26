@@ -34,7 +34,7 @@ Since v38, in the model:
 - Belly: rounded ramp up to the exits, centre valley (`DIMPLE_*`), tail panel welded into `body`.
 
 Last asked of the owner: whether the mark behind the rear bay doors is gone after the v63 levelling.
-Open: curved duct hiding the fan; gun port door; `unity/Editor/VagabondMod.cs` still places the old canopy.
+Open: curved duct hiding the fan; gun port door.
 
 ## Earlier (v38)
 v38 (2026-12-25, owner: "I like it"): new lobster nozzle on the model, 0.56 x 0.30 m exits, fixed lips with nested plates top and bottom, one horizontal wedge vane per exit; hoods, flaps and vertical vanes removed. Details in `PLAN.md`. Clip check 0 hits (the fixed top lips join the deck and are excluded). Not in the installed mod; `docs/` renders and `.blend` are older.

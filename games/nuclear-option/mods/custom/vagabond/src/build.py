@@ -77,6 +77,28 @@ def bulge(y, z):                                          # the diverterless bum
     return .22*.5*(1 + math.cos(math.pi*r)) if r < 1 else 0
 for v in body.data.vertices:
     if abs(v.co.x) > .5: v.co.x += math.copysign(bulge(v.co.y, v.co.z), v.co.x)
+# The canopy is the game's own part and cannot change, so the spine rises to meet its rear arch and runs on from it, like the Vortex's
+# (owner, 2026-12-26). Under the frame it steps down again, out of sight, to the old deck below the glass.
+ARCH_Y = 3.168                                            # just behind the arch
+_soft = lambda t: (lambda t: t*t*(3 - 2*t))(max(0.0, min(1.0, t)))
+bm = bmesh.new(); bm.from_mesh(body.data)
+for y in [ARCH_Y, ARCH_Y + .02, 3.25, 3.35, 3.5, 3.65, 3.8] + [5.86 + .03*i for i in range(12)]:
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, y, 0), plane_no=(0, 1, 0), dist=1e-4)
+bm.to_mesh(body.data); bm.free()
+_deck, _arch = tree(body), tree(core["canopyFrame"])
+def _z(t, x, y): return t.ray_cast(Vector((x, y, 3)), Vector((0, 0, -1)))[0].z
+_need = [_z(_arch, x, ARCH_Y + .03) - .008 - _z(_deck, x, ARCH_Y) for x in (i*.05 for i in range(11))]     # out to x .5
+print("SPINE rises to the canopy by", [round(n, 3) for n in _need])
+def spine_lift(x, y):
+    x = abs(x); i = min(9, int(x/.05)); u = min(1.0, x/.05 - i)
+    g = _need[i] + (_need[i+1] - _need[i])*u if x <= .5 else (_need[-1] + .02*_soft((x - .5)/.06))*(1 - _soft((x - .58)/.37))
+    if y <= ARCH_Y + 1e-3: return g*(1 - _soft((ARCH_Y - y)/3.3))
+    inside = max(0.0, g - .045)*(1 - _soft((y - ARCH_Y - .02)/.33)); beside = g*(1 - _soft((y - ARCH_Y)/.7))
+    return inside + (beside - inside)*_soft((x - .52)/.08)
+for v in body.data.vertices:
+    if v.co.y < 3.9 and v.co.z > 0 and abs(v.co.x) < .95: v.co.z += spine_lift(v.co.x, v.co.y)
+    elif 5.6 < v.co.y < 7.1 and v.co.z > nose_at(v.co.y)[1]:   # the nose rises over the frame's notched front edge
+        v.co.z += .048*(1 - _soft((abs(v.co.x) - .16)/.32))*(_soft((v.co.y - 5.88)/.22) if v.co.y < 6.13 else 1 - _soft((v.co.y - 6.13)/.95))
 def key(p): return tuple(round(c, 4) for c in p)
 creases = {key(aft_ring(k)[j]) for k in HULL for j in range(0, 49, 6)}
 for e in body.data.edges:
@@ -353,7 +375,15 @@ Y0, Y1, W = 1.53, 2.98, 0.66                                  # lift fan bay
 # saw-tooth ends, one tooth per half. Both ends point forwards: the rear one is notched, because the front
 # weapon bay is right behind it
 FAN_TOOTH = math.tan(math.radians(30)) * W/2
-halves = [(chevron(0, s_*W, Y0, FAN_TOOTH), chevron(0, s_*W, Y1, FAN_TOOTH), sorted((0.0, s_*W))) for s_ in (-1, 1)]
+# the front end is cut like the belly's fan doors and stops 12 cm short of the canopy frame, like the Vortex's (owner, 2026-12-26)
+def toothed(x1, ys):                                       # an end given at the centre line, the middle of the half and its corner
+    pts = [(0, ys[0]), (x1/2, ys[1]), (x1, ys[2])]
+    planes = [((p[0], p[1], 0), Vector((q[1]-p[1], p[0]-q[0], 0)).normalized()) for p, q in zip(pts, pts[1:])]
+    def at(x):
+        t = abs(x/x1)*2; i = min(1, int(t)); return ys[i] + (ys[i+1] - ys[i])*(t - i)
+    return planes, at
+FAN_FORE = (2.97, 3.05, 2.86)
+halves = [(chevron(0, s_*W, Y0, FAN_TOOTH), toothed(s_*W, FAN_FORE), sorted((0.0, s_*W))) for s_ in (-1, 1)]
 planes = [((W, 0, 0), (1, 0, 0)), ((-W, 0, 0), (1, 0, 0)), ((0, 0, 0), (1, 0, 0))] + [q for (pa, _), (pb, _), _ in halves for q in pa + pb]
 def bay(c): return any(x0 < c.x < x1 and fa(c.x) < c.y < fb(c.x) for (_, fa), (_, fb), (x0, x1) in halves)
 top_door = cut(planes, lambda c: bay(c) and c.z > 0, "fan_door_top")
@@ -600,11 +630,12 @@ def lip(door):
     bm.to_mesh(door.data); bm.free()
 lip(door_R)
 
-# body, intakes and the doors cut from them are shaded as flat faces: smoothed normals drew a zigzag along the nose
+# the body is smooth between its sharp edges, nose included (flat faces showed as steps, owner); the doors cut from it are flat,
+# but for the curved one over the lift fan
 for o in scene.collection.objects:
     if o.type == "MESH" and o.name.startswith(("body", "boom", "wall", "bay_door", "fan_door", "well_door_nose")):
         for p in o.data.polygons:
-            p.use_smooth = o is body and p.center.y < Y_FORE     # the nose stays flat faces
+            p.use_smooth = o is body or o is top_door and p.normal.z > .3
 
 # panel lines
 bpy.context.view_layer.update()

@@ -88,7 +88,7 @@ bays unchanged (`RADOME` in `src/build.py`). v54: tip 14 cm lower and finer, str
 
 ### F-35 style intakes and canopy (v56, 2026-12-26, owner approved the wires)
 - `INTAKE` in `src/front.py`: raked mouth, canted side, bump ahead of it (`bulge` in `src/build.py`), side bays moved.
-- Canopy 10 cm prouder with a shorter, steeper windscreen. `unity/Editor/VagabondMod.cs` still places the old shape.
+- Canopy 10 cm prouder with a shorter, steeper windscreen: **undone in v75**, the canopy is the game's own part and cannot be reshaped.
 - v58: the intake tail's pinch for the main wheels is gone (`TUCK_*` removed); a long taper clears the folded wheels
   and the wheel doors are untrimmed.
 - v59: wing root blend built (`ROOT_EDGE`, `cheek_ring` in `src/build.py`); side face flat up to the side bays' tops,
@@ -123,6 +123,19 @@ The whole airframe blends like the F-35, **wings included**: smooth, and still s
 - Tail: the fin supports are now body shelves that grow out of the wing's trailing edge (`trail_y`) and end in a point; the
   centre wall is a body wedge between the nozzles. Each paddle sits between two of these (`prong`), and the skin ends on the
   paddles' own curve (`paddle_z`). `boom`, `wall_mid`, `body_deck` and `belly_aft` are gone from the finished model.
+- v72 (owner: the side under the fins could be more stealthy): from behind the wheel well the side face's top edge runs out to the
+  fin shelf's edge on one shallow line, so the ledge and its inside corner are gone; the face leans 35 to 40 degrees, its lower
+  corner rises aft in a straight line, and the shelves end in straight cuts (`section`, `LOW_Z`, `prong`). A short piece of
+  ledge stays behind the main wheel: closing it there hits the wheel door.
+- v73 (owner: smudges on that side): the top edge is now one curve from the wheel well to the shelf (`run_out`), where v72 had two
+  sudden changes of direction, and the straight cuts at the end start on a crisp edge. The ledge closes about 0.4 m further aft.
+- v74 (owner: artifact at the intake's lower inner corner): the lip's underside is as steep at the mouth as further aft (`mouth_slope`),
+  so it is one flat face onto the body's lower corner (`facet_foot`) instead of a dent; the nose is shaded smooth like the rest.
+- v75 (owner: gap behind the canopy; the canopy is a fixed Vortex part): the exact part is back, where `unity/Editor/VagabondMod.cs`
+  places it. The spine rises up to 8 cm to meet its rear arch and fades out over 3 m (`spine_lift`), and the nose rises up to 5 cm
+  over the frame's notched front edge. The lift fan door is shaded smooth.
+- v76 (owner: gap wanted between canopy and lift fan door): the door's front edge is cut like the belly's fan doors and stops 12 cm
+  short of the canopy frame (`FAN_FORE`); it cannot go much further aft, the fan duct starts at y 2.96.
 - Fins stay separate, on a flat seat (`plane`). The root's front corner is clipped, but **they cannot turn yet**: about 5 to
   9 degrees one way and none the other before the root's front meets the wing root. Moving fins need a bigger clip there.
 - Cannon: Revoker-style fairing drawn out of the skin on the right forward shoulder, barrel level and straight (`GUN_*`),

@@ -47,7 +47,7 @@ END_X = _table([(-5.95, 1.55), (-5.5, 2.05), (-4.6, 2.75), (-3.6, 3.05), (-2.6, 
 SHELF_Z = _table([(-6.0, -.30), (-5.55, .14), (-5.0, .23), (-4.0, .27), (-2.5, .24), (-1.0, .23), (1.0, .225), (2.6, .20), (3.7, .141)])  # height at x 1.05
 # side face at z -.52: one long shallow taper from the intake to the nozzles, never more than 5 degrees (owner: no slope that jets out)
 FACE_X = _table([(-8.1, 1.0), (-7.0, 1.085), (-6.0, 1.11), (-4.5, 1.135), (-3.2, 1.17), (-2.05, 1.235), (1.3, 1.468), (2.5, 1.49), (3.7, 1.418)])
-LOW_Z = _table([(-8.1, -.58), (-7.0, -.79), (-6.0, -.885), (-4.5, -.868), (2.4, -.80), (3.7, -.74)])                         # its lower corner
+LOW_Z = _table([(-8.1, -.58), (-7.4, -.685), (-6.7, -.79), (-6.0, -.885), (-4.5, -.868), (2.4, -.80), (3.7, -.74)])                         # its lower corner
 CANT = _table([(-8.1, .06), (-7.0, .20), (-6.0, .32), (-3.3, .34), (-2.2, .30), (2.4, .30), (3.7, .353)])
 _old = [body, scene.collection.objects["body_deck"], belly_aft]
 _bodyT = BVHTree.FromPolygons([v.co for o in _old for v in o.data.vertices],
@@ -105,7 +105,7 @@ def low_line(y):                                            # corners of the und
     k = by_wheel(y); z0 = zj
     for _ in range(3): zj = z0 + (-smax(-zj, -wing_low(face(zj), min(y, -3.4)), .02) - z0)*k if k else zj
     m = ease((MOUTH - y)/2.6)
-    mouth_slope = .286; xa = .665
+    mouth_slope = .47; xa = .665                            # as steep as further aft: it lands on the body's lower corner, one flat face from lip to bay
     belly = old_low(xa, y); aft_slope = (zb - belly)/(face(zb) - xa)
     return (min(face(zj), 1.2) if y < -5.4 else face(zj), zj), (face(zb), zb), mouth_slope + (aft_slope - mouth_slope)*m, belly
 def facet_end(y, B, slope, at=lambda x: 0.0):              # where the lower facet meets the belly
@@ -132,6 +132,14 @@ def skin_top(x, y, line, r):
     b = body_top(x, y); z = smax(b, shoulder(x, y, line), r); t = ease((-5.2 - y)/.85)
     return z + (smax(b, seat_top(x, y), .06) - z)*t if t else z
 END_B = low_line(Y_END)[1]
+# behind the wheel well the side face's top edge runs out to the chine on one curve, level with its neighbours at both ends: any
+# step in its direction shows as a smudge on the face (owner)
+RUN_A, RUN_B = -5.45, -7.15
+def _chine(y): x = trail_x(y); return x - .012, wing_low(x, y) - .010
+def run_out(y):
+    t = (RUN_A - y)/(RUN_A - RUN_B); d = .02; L = RUN_A - RUN_B
+    a, a1, b, b1 = low_line(RUN_A)[0], low_line(RUN_A + d)[0], _chine(RUN_B), _chine(RUN_B - d)
+    return tuple((2*t**3 - 3*t*t + 1)*a[i] + (t**3 - 2*t*t + t)*L*(a[i] - a1[i])/d + (3*t*t - 2*t**3)*b[i] + (t**3 - t*t)*L*(b1[i] - b[i])/d for i in (0, 1))
 def section(y):                                             # right half of one cross-section, spine to belly, in named runs
     line = shelf_line(y); r = radius(y, line); out = min(line[0], X_JOINT, trail_x(y))
     x_in = 1.2
@@ -145,6 +153,7 @@ def section(y):                                             # right half of one 
     if out >= line[0] - 1e-9 or out >= trail_x(y) - 1e-9: outer[-1] = (out, middle(out, y))
     J, B, slope, _ = low_line(y); E = (out, wing_low(out, y))
     if outer[-1][1] - E[1] < 1e-6: E = outer[-1]
+    if y < RUN_A: J = run_out(y) if y > RUN_B else (E[0] - .012, E[1] - .010)
     under = []
     for i in range(N_LOW + 1):
         t = (1 - (1 - i/N_LOW)**1.0)**1.5; x = E[0] + (J[0] - E[0])*t; z = E[1] + (J[1] - E[1])*t
@@ -154,11 +163,12 @@ def section(y):                                             # right half of one 
             z += (low - z)*(1 - ease((-5.2 - y)/.8))*max(by_wheel(y), ease((x - J[0])/.8))
         under.append((x, z))
     face = [(J[0] + (B[0] - J[0])*i/N_FACE, J[1] + (B[1] - J[1])*i/N_FACE) for i in range(N_FACE + 1)]
-    xc = .665 + (_xc0 - .665)*ease((y - FLAT_Y)/(Y_FORE - FLAT_Y)); zc = belly_z(xc, y)
+    xc, zc = facet_foot(y) if y > FLAT_Y else (.665, belly_z(.665, y))
     facet_ = [(B[0] + (xc - B[0])*i/N_FACET, B[1] + (zc - B[1])*i/N_FACET) for i in range(N_FACET + 1)]
     if y < -6.9: facet_ = [(x, z + (paddle_z(x, True) - END_B[1] - (paddle_z(.665, True) - END_B[1])*(END_B[0] - x)/(END_B[0] - .665))*towards_paddle(y)) if 0 < i < N_FACET else (x, z) for i, (x, z) in enumerate(facet_)]
     xs = [xc + (.64 - xc)*i/3 for i in range(1, 4)] + [.64*(1 - i/13) for i in range(1, 14)]
-    belly = [(xc, zc)] + [(x, belly_z(x, y)) for x in xs]
+    off = zc - belly_z(xc, y)
+    belly = [(xc, zc)] + [(x, belly_z(x, y) + off*max(0.0, (x - .64)/(xc - .64))**2) for x in xs]
     return [top, outer, [outer[-1], under[0]], under, face, facet_, belly]
 def _span(a, b, step):
     n = max(1, round(abs(b - a)/step)); return [a + (b - a)*i/n for i in range(n + 1)]
@@ -189,9 +199,14 @@ def scoop(y, f, inset=0.0):                                 # [top, side, bottom
     xc = facet_end(y, B, sl, lead_low)
     low = [(B[0] + (xc - B[0])*i/N_FACET, y + lead_low(B[0] + (xc - B[0])*i/N_FACET), B[1] + sl*(xc - B[0])*i/N_FACET) for i in range(N_FACET + 1)]
     return [top, side, low]
-SCOOP_ROWS = [(MOUTH - (MOUTH - Y_FORE)*i/11, 1 - i/11) for i in range(12)]
+SCOOP_ROWS = [(MOUTH - (MOUTH - Y_FORE)*i/11, (1 - i/11)**1.4) for i in range(12)]     # the rake fades out: no step at the first cross-section
 scoops = [scoop(y, f) for y, f in SCOOP_ROWS]
-_xc0 = scoops[-1][2][-1][0]                                 # where the facet meets the belly at Y_FORE
+def facet_foot(y):                                          # the lower facet's inner edge: it leaves the lip's in the same direction, so
+    (xa, ya, _), (x0, y0, z0) = scoops[-2][2][-1], scoops[-1][2][-1]       # no band shows across the facet where the two join
+    L = Y_FORE - FLAT_Y; t = (Y_FORE - y)/L; h = (2*t**3 - 3*t*t + 1, (t**3 - 2*t*t + t)*L/(ya - y0), 3*t*t - 2*t**3)
+    x = h[0]*x0 + h[1]*(x0 - xa) + h[2]*.665; at = lambda y, x, z: (low_line(y)[1][1] - z)/(low_line(y)[1][0] - x)
+    a, b = at(Y_FORE, x0, z0), at(FLAT_Y, .665, belly_z(.665, FLAT_Y)); B = low_line(y)[1]
+    return x, B[1] - (a + (b - a)*ease(t))*(B[0] - x)       # the same slope all along, so the edge never hangs below the belly
 sections = {y: section(y) for y in ROWS}
 
 # the wing, from the rib outwards, with the same points on the rib
@@ -278,7 +293,7 @@ for A, B_ in zip(scoops, scoops[1:]):
     creases_ += [(A[1][0], B_[1][0]), (A[1][N_LOW], B_[1][N_LOW]), (A[2][0], B_[2][0])]
 def prong(ring, tip, y1, keep, n=14):                       # ring shrinks onto tip as it runs aft; keep: what is left of it at the end
     rows_ = [[(tip[0] + (x - tip[0])*kx, Y_END + (y1 - Y_END)*t, tip[1] + (z - tip[1])*kz) for x, z in ring]
-             for t in (i/n for i in range(n + 1)) for kx, kz in [[1 - (1 - q)*(.35*t + .65*t*t) for q in keep]]]
+             for t in (i/n for i in range(n + 1)) for kx, kz in [[1 - (1 - q)*t for q in keep]]]
     for a, b in zip(rows_, rows_[1:]): stitch(faces, a, b)
     return rows_
 _mid = prong(_rim[:i1+1] + _rim[i4:], (0, EXIT_Z), FIN_END, (.85, .16))
@@ -316,7 +331,9 @@ print("MESH skin faces", len(faces)*2, "open edges at the welds", len(opened), "
 for e in opened[:12]: print("OPEN", [tuple(round(c, 3) for c in v.co) for v in e.verts])
 bm.normal_update()
 for e in bm.edges:                                          # the corners round the exits
-    if len(e.link_faces) == 2 and min(v.co.y for v in e.verts) < Y_END + 1e-3 and e.calc_face_angle() > math.radians(35): e.smooth = False
+    if len(e.link_faces) != 2 or min(v.co.y for v in e.verts) > Y_END + 1e-3: continue
+    across = all(abs(v.co.y - Y_END) < 1e-3 for v in e.verts)   # where the ends' straight cuts start: a crisp line, not a smudge
+    if e.calc_face_angle() > math.radians(6 if across else 35): e.smooth = False
 bm.to_mesh(body.data); bm.free()
 
 # the lip and the duct, both ending on the body's side

@@ -12,8 +12,6 @@ CANOPY_DROP, CANOPY_TILT, CANOPY_AT = .211, .017, 4.76        # drop at y = CANO
 for p in stock("smallfighter1"):
     if p["name"] in ("canopy", "canopyFrame"):
         v = [(x, y, z - CANOPY_DROP - CANOPY_TILT*(y - CANOPY_AT)) for x, y, z in p["v"]]
-        # prouder, with a shorter and steeper windscreen (owner, 2026-12-26); the frame's lower edge stays put
-        v = [(x, 5.0 + (y - 5.0)*.86 if y > 5.0 else y, z + .10*max(0.0, min(1.0, (z + .05)/.5))) for x, y, z in v]
         core[p["name"]] = mesh(p["name"], v, p["f"], GLASS if p["name"] == "canopy" else TRIM)
 
 def _poly(corners, steps):                             # points along a closed outline, a fixed number per edge
