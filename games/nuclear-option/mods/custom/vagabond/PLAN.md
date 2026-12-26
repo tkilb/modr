@@ -33,6 +33,8 @@ Owner chose this over wire mocks: smaller openings, nothing stowed in the exhaus
   fairings have straight edges instead of waves. The owner has not yet judged it.
 - The deck and fairings have not been reshaped round the lips; the owner has not yet judged the blend.
 - In game: five plate rotations and one vane per engine; not started.
+- Fin roots (owner chose the flat seat): each fairing has a flat face square to its fin (`SEAT_U` in `src/build.py`),
+  the fin root is cut flat 15 mm above it so it can pivot, and the deck shelf is tucked under. The fins do not move yet.
 - One fairing per side (`FAIR` in `src/build.py`) carries the V fin roots aft.
 - The lift fan exhaust points straight down whenever it is open, and angles 20° forward (110°) only to go backwards.
   Its louvre vanes are built (v35: `vanes`, `REVERSE` in `src/build.py`); the owner has not yet judged them.

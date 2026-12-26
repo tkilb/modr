@@ -70,8 +70,9 @@ chine_strip([k for k in spline(F) if 3.7 < k[0] < 7.45], lip=(1.63, 3.7 + .38, -
 def wall(name, x, stations):                             # station: y, half width, top z, bottom z
     grid(name, [[(x-w, y, t), (x+w, y, t), (x+w, y, b), (x-w, y, b)] for y, w, t, b in stations], SKIN, sharp=25)
 wall("wall_mid", 0, [(-4.2, .11, .22, -.20), (-4.69, .17, .19, -.23), (-5.05, .14, .12, -.19), (-5.45, .055, .04, -.10)])
-# V fins (Ifrit angle and outline)
-K = [(-0.35, -2.75, -6.05, 1.3), (2.65, -5.10, -6.20, .3), (3.05, -5.41, -6.06, .1)]
+# V fins (Ifrit angle and outline). SEAT_U: where each pivots on its fairing, measured along the fin from its datum
+SEAT_U = -.26
+K = [(SEAT_U + .015, -2.83, -6.055, 1.27), (2.65, -5.10, -6.20, .3), (3.05, -5.41, -6.06, .1)]
 V = [tuple(a + (b-a)*i/12 for a, b in zip(p, q)) for p, q in zip(K, K[1:]) for i in range(12)] + [K[-1]]
 cant = math.radians(41)
 for s in (1, -1):
@@ -145,10 +146,16 @@ for o in scene.collection.objects:
 
 # the fairings beside the nozzles, in final coordinates: they carry the V fins' roots aft and close the nozzle bay
 # station: y, inner x, outer x, top z, bottom z
-FAIR = [(-4.2, .98, 1.06, .07, -.03), (-6.0, .99, 1.34, .05, -.26), (-7.3, .97, 1.34, .01, -.50), (-8.65, 1.12, 1.17, -.08, -.14)]
+# each has one flat seat square to its fin, the same line from end to end, so the fin can turn on it
+FIN = math.radians(41); ALONG, ACROSS = (math.cos(FIN), math.sin(FIN)), (-math.sin(FIN), math.cos(FIN))     # (x, z)
+def seat(h): return (1.38 + SEAT_U*ALONG[0] + h*ACROSS[0], .12 + SEAT_U*ALONG[1] + h*ACROSS[1])
+# station: y, inner x, outer x, bottom z, seat half width (narrowing to a point at the aft end)
+FAIR = [(-4.2, .99, 1.29, -.18, .12), (-6.0, .99, 1.34, -.28, .12), (-7.3, .97, 1.34, -.50, .12), (-8.0, 1.0, 1.32, -.36, .12),
+        (-8.68, 1.14, 1.22, -.19, .035)]
 def fair_ring(k, s):
-    y, a, b, t, u = k; c, d = (b-a)*.28, (t-u)*.3            # chamfers
-    pts = [(a, t-d*.5), (a+c*.5, t), (b-c, t), (b, t-d), (b, u+d), (b-c, u), (a+c*.5, u), (a, u+d*.5)]
+    y, a, b, u, w = k; c = (b-a)*.28
+    (xi, zi), (xo, zo) = seat(w), seat(-w)                     # inboard (high) and outboard (low) edges of the seat
+    pts = [(a, zi-.05), (xi, zi), (xo, zo), (b, zo-.04), (b, u+.07), (b-c, u), (a+c*.5, u), (a, u+.05)]
     return [(s*x, y, z) for x, z in pts]
 for s_ in (1, -1):
     o = grid(f"boom{s_}", [fair_ring(k, s_) for k in FAIR], SKIN, sharp=25)
@@ -215,6 +222,16 @@ for s_ in (1, -1):
     keels.append([plate(f"keel{s_}_{k}", s_*NX, k, -1) for k in range(3)])
     tvanes.append(vane_(f"tvane{s_}", s_*NX))
 nozzles = [o for parts in hoods + keels for o in parts] + tvanes
+# the deck's shelves reach up past the seats: tuck them under, easing in ahead of the fins
+for o in (body, scene.collection.objects["body_deck"]):
+    for v in o.data.vertices:
+        x, y, z = v.co
+        over = (abs(x) - 1.38)*ALONG[0] + (z - .12)*ALONG[1] - (SEAT_U - .02)
+        if abs(x) > .98 and y < -4.9 and over > 0:
+            f = min(1.0, (-4.9 - y)/.5)
+            v.co.x -= math.copysign(f*over*ALONG[0], x); v.co.z -= f*over*ALONG[1]
+    o.data.update()
+
 # one clean panel under the tail, from just behind the rear bay to the bottom lips, in place of the squeezed body skin:
 # its front edge is the body's own cross-section, its aft edge a straight line under the exits
 PANEL_Y, PANEL_TOP = -6.46, EXIT_Z
