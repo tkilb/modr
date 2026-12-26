@@ -1,4 +1,4 @@
-# FS-53 Vagabond: state (2026-12-24)
+# FS-53 Vagabond: state (2026-12-26)
 
 ## Goal
 A rank 4 aircraft mod for Nuclear Option. Working name was "Super Vagrant"; now **FS-53 Vagabond**.
@@ -21,7 +21,22 @@ Changes of 2026-12-24 (these replace the Vortex swivel nozzle above):
 - Ifrit weapon bay layout: front, rear and two side bays.
 - Fuselage stretched 2.6 m behind the lift fan (about 17 m long) to fit the bays. It was 4.3 m (about 18.5 m), then shortened to look better.
 
-## Where it stands (v38)
+## Where it stands (v63)
+v63 (2026-12-26). Full build: clip check 0 hits, gear fold check 0 points outside. Nothing since 0.3.1 is in the
+installed mod or tested in game; `docs/` renders and `.blend` are old. The owner reviews `out/vagabond.blend` in Blender
+(File > Revert after a build). Details per version in `PLAN.md`, which also holds the stealth weak-spot todo.
+
+Since v38, in the model:
+- Exhausts: KR-67-style hood and keel paddles with hinge fairings flush to the body; side vents with diamond doors.
+- Rear bay shortened so its doors stay flat; all weapon bay doors are dead flat (`iron()`).
+- Nose built from the `RADOME` table after the F-35, shorter canopy, F-35-style diverterless intakes and bumps.
+- Wing root blend (`ROOT_EDGE`, `cheek_ring`).
+- Belly: rounded ramp up to the exits, centre valley (`DIMPLE_*`), tail panel welded into `body`.
+
+Last asked of the owner: whether the mark behind the rear bay doors is gone after the v63 levelling.
+Open: curved duct hiding the fan; gun port door; `unity/Editor/VagabondMod.cs` still places the old canopy.
+
+## Earlier (v38)
 v38 (2026-12-25, owner: "I like it"): new lobster nozzle on the model, 0.56 x 0.30 m exits, fixed lips with nested plates top and bottom, one horizontal wedge vane per exit; hoods, flaps and vertical vanes removed. Details in `PLAN.md`. Clip check 0 hits (the fixed top lips join the deck and are excluded). Not in the installed mod; `docs/` renders and `.blend` are older.
 The tail underside was then cleaned up (one sloped panel, straight fin fairings; clip check 0 hits) and committed at the owner's request and merged into `main` and pushed on 2026-12-25 with the fin seats. On another machine: pull, then `./build.sh`.
 Then fin roots now sit on a flat seat on each fairing, ready to pivot (clip check 0 hits, awaiting the owner's verdict); fin size confirmed fine by the owner.
