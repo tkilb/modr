@@ -1,22 +1,56 @@
 # Plan: finish the outer shell (2026-12-25)
 
-## Todo: sell the power visually (owner, 2026-12-26)
+## Landing gear: test in game first, then model (2026-12-26)
+- [ ] Test in game with the Vagrant's gear assets: F-22 style mains (wheels y -3.5, x 2.19, pivot x 1.0, fold out and
+      forward), nose gear back to y 3.5 folding forward, weight at y -2.3 (0.12.0:
+      everything seen moved 1.71 m forward over the Vagrant's physics; vertical struts, no side-swing yet). Wires: `tools/gear_f22_mockup.py`.
+- [ ] Only if it works: model the struts, wells and doors to match.
+
+## Todo: a more interesting belly (owner, 2026-12-26)
+**Built in v82 (model only, awaiting the owner's verdict):** option A2, creased twin bulges. The valley is 8.6 cm deep at both
+bays and 5 cm at the lift fan. The door pairs no longer brush at the centre seam. Render: `out/mockup/v82_belly.png` (not in git).
+**v83 (model only, awaiting the owner's verdict):** blend option B2: ridges forking into the vent doors, trunks sloping to one straight
+line a side, trough carried aft and rounded. Valley 11.4 cm at the front bay, 10.5 at the rear, 7.2 at the lift fan. Image: `out/mockup/v83_belly.png`.
+Check the model as it stands with `NOW=1 NODRAW=1` and `tools/belly_blend_mockup.py`.
+The bottom is flat and less convincing than it could be. Look at the F-22 and F-35 and mock up in wire first.
+Ideas to try, none agreed:
+- [x] (v82) F-35: a raised bulge along each weapon bay, with a shallow trough on the centreline between them.
+- [ ] F-35: faceted sensor blister under the nose.
+- [ ] F-22: a clear chine and step where the intake trunks meet a flat bay floor, so the two read as separate shapes.
+- [ ] Both: sawtooth edges on every door and access panel, lined up with the wing sweep.
+- [ ] Small detail: panel lines, vents, antenna blades, drain slots.
+
+## Todo: justify the VTOL power (owner, 2026-12-26)
+Final tuning is a subplan, after the weapons are in and tested: [PLAN_POWER.md](PLAN_POWER.md).
+The jet is very powerful and the owner loves flying it. It may need tuning down, but it must stay better to fly than
+the Vortex ("the brick"). Find a reason and a price for the power. Ideas, none agreed:
+- [ ] The story: an F-35B-style shaft-driven lift fan (already on the model) that adds hover thrust.
+- [ ] Price it: higher cost and rank in game, so it does not replace the Ifrit for free.
+- [ ] Thirsty hover: high fuel burn while the nozzles are down.
+- [ ] Less fuel or payload than the Ifrit, as the room the fan takes.
+- [ ] If still too strong: trim thrust in small steps, checking hover after each (now 200 kN plus 20 kN of burners).
+
+### Sell the power visually (owner, 2026-12-26)
 "The cute extra two fans in the back won't convince most." The hover thrust has to look as big as it flies.
 Ideas, none agreed; mock up in wire first:
 Rear vents and nozzles are briefed separately for another agent: [PLAN_REAR_VTOL.md](PLAN_REAR_VTOL.md).
 **Built in v80, vent doors redone in v81 (model only, awaiting the owner's verdict), `src/vents.py`:** a big vent under each engine (about 1.0 m2 a side),
 a ramp in each duct that blocks the nozzle and feeds the vent, paddles that close until their tips meet, and roll vents under
 the wings (`pose(..., roll=1)`: 1 is full right stick). In game all of it is still exported shut and nothing moves.
-- [ ] **Next, parked by the owner 2026-12-27: vent doors v82** (`src/vents.py`, proposed, not yet approved). Keep the four doors.
-  - Line up the pointed ends of the vents with the wing's edge angles (they were drawn by eye), for stealth and a better match.
-  - Soften the creases between doors, except the one on the belly's lower corner (x .70), so they do not look faceted.
+- [ ] **Vent doors** (`src/vents.py`), four doors kept. Shape done in v83 with the belly blend; the tiles are still parked.
+  - (done, v83) Line up the pointed ends of the vents with the wing's edge angles (they were drawn by eye), for stealth and a better match.
+  - (done, v83: 10 to 21 degrees) Soften the creases between doors, except the one on the belly's lower corner (x .70), so they do not look faceted.
   - Brighten the bronze and blued tiles: from a distance they nearly vanish in the shade under the belly.
-  - Then recheck clipping and the ground touch angle (v81: 12.3 degrees nose up).
+  - (done, v83: no clipping, 11.9 degrees nose up; v81: 12.3) Recheck clipping and the ground touch angle.
 - [ ] Rear nozzles that visibly swivel down as one big duct each (F-35B three-bearing style).
 - [ ] A larger front lift fan with tall open doors, its blades clearly visible from the side.
 - [ ] Wing-root roll posts, so there are four visible points of lift.
 - [ ] Effects in hover: exhaust glow, heat haze, flames under the nozzles, heavy dust and spray.
 - [ ] Sound: a deeper, louder roar as the nozzles come down.
+
+## Todo: new HUD icon for the new engines (owner, 2026-12-27)
+The new engines will not be nozzles, so the nozzle gauge gets its own icon and name once the rear design is picked.
+The current gauge is fine until then (smaller than before, cause not found).
 
 ## Order of work (agreed 2026-12-25)
 1. **Rear shape:** nozzles and hood, fin roots, tail end. Do not blend into parts that are about to change.
@@ -28,9 +62,10 @@ Steps 1 and 2 are one design problem (the rear needs work too). Using Opus for t
 Blending is not left to the end: everything cut from or fitted to the skin would have to be redone.
 
 ## Todo: stealth weak spots (review of 2026-12-26)
-Judged from the shapes, not a radar calculation. Cheapest wins: the intake duct and the gun port door.
+Judged from the shapes, not a radar calculation. Cheapest win left: the gun port door.
 - [ ] External missiles: by far the biggest return. A non-stealth loadout; fly clean otherwise.
-- [ ] Engine fan visible down the intake: curve the duct.
+- [x] Engine fan visible down the intake: closed by the owner (2026-12-27) without curving the duct. Each throat ends in
+      a dark cap and the intake has no fan face (checked in `src/skin.py`, not in game).
 - [ ] Nozzle area: thin side plates, gaps and the centre blade. Could fair the plates in and sawtooth the trailing
       edges (the look was chosen for the vectoring).
 - [ ] Open gun port: add a flush door.
@@ -111,7 +146,7 @@ bays unchanged (`RADOME` in `src/build.py`). v54: tip 14 cm lower and finer, str
   and the wheel doors are untrimmed.
 - v59: wing root blend built (`ROOT_EDGE`, `cheek_ring` in `src/build.py`); side face flat up to the side bays' tops,
   so the bays stayed. Clip and gear checks pass. Awaiting the owner's verdict.
-- Not done: curved duct hiding the fan.
+- Curved duct: not needed (closed 2026-12-27, see the stealth list).
 
 ### Belly tail dimple (v60, 2026-12-26)
 Centre valley 13 cm deep and 0.9 m wide on `belly_aft`, from behind the rear bay to the nozzles (`DIMPLE_*`).

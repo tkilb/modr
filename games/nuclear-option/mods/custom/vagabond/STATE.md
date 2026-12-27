@@ -1,7 +1,9 @@
-# FS-53 Vagabond: state (2026-12-26)
+# FS-53 Vagabond: state (2026-12-27)
 
 ## Goal
 A rank 4 aircraft mod for Nuclear Option. Working name was "Super Vagrant"; now **FS-53 Vagabond**.
+Why (owner, 2026-12-26): "I love the vagrant, I hate the vortex and feel forced to fly the ifrit. Ifrit feels too
+good and I miss vtol."
 Futuristic VTOL. The owner does not use Blender: all modelling is scripted, reviewed through renders.
 
 ## Design decisions (current; later ones replaced earlier ones)
@@ -13,6 +15,17 @@ Futuristic VTOL. The owner does not use Blender: all modelling is scripted, revi
 - Two Ifrit-style V fins, not four rear surfaces.
 - Twin engines, for an F/A-18 / F-22 look (owner, 2026-12-24).
 - Clean geometry: no gaps, no patched-together panels. No clipping in VTOL.
+- Weapon bay doors no longer have to be dead flat (owner, 2026-12-27: "too boring and fake looking"). This replaces the
+  v62 rule in `PLAN.md`; the doors may follow a sculpted belly.
+- Belly: option A2, creased twin bulges along the bay doors (owner locked it in, 2026-12-27; wires in
+  `tools/belly_a_mockup.py`). Built in v82; v83 blends it into the trunks and vents (option B2, "stronger", picked by the owner
+  2026-12-27 from `tools/belly_blend_mockup.py`). Owner on v83: "looks great! I love it".
+- Main gear folds outward, F-22 style (owner, 2026-12-27). It may cross the wing joint: the gear breaks off with wing
+  damage. This replaces the forward fold and the Vagrant gear test in `PLAN.md`.
+- Gear details (owner, 2026-12-27): the big outer door recloses with the gear down (the real F-22's stays open); the
+  lower panel is fixed to the leg, as on the F-22, with a small body door left open for the strut arm
+  (`tools/gear_legpanel_mockup.py`; owner: "much better"); wheels are the game's own, FS-12 Revoker mains at
+  about 87% and A-19 Brawler nose at about 77%. Not checked in game: door order, strut extension in flight.
 
 Dropped: an original low-poly shape, the Vagrant airframe with added details, Vagrant nozzles, Vortex tail fins.
 
@@ -21,14 +34,48 @@ Changes of 2026-12-24 (these replace the Vortex swivel nozzle above):
 - Ifrit weapon bay layout: front, rear and two side bays.
 - Fuselage stretched 2.6 m behind the lift fan (about 17 m long) to fit the bays. It was 4.3 m (about 18.5 m), then shortened to look better.
 
+## Flight model and cockpit (0.16.0, built 2026-12-26, not flown)
+Owner's target: **as easy to fly as the VT-7 Vagrant, as fast and capable as the FS-12 Revoker**. `Tune` in
+`unity/Editor/VagabondMod.cs` grows the Vagrant's numbers: empty 13 t, fuel 6 t, max 22 t, wing area 85, dry
+(200 kN, no afterburner), drag x1.4, 9 g, alpha limit 20, the Revoker's altitude thrust curve.
+Owner asked for the Vortex cockpit: panel, screen, controls, seat and pilot are swapped in (`VortexCockpit`), and
+`src/poc_mesh.py` cuts the skin from under the canopy in the game mesh. 0.4.0 had the pilot's eye inside the skin.
+0.6.0 put the Vortex's turbojet in for an afterburner and broke the hover control jets ("Couldn't find engine
+interface", `ReactionControlSystem` errors), so 0.7.0 keeps the Vagrant's turbofan. An afterburner would need a plugin.
+Nozzle control works (owner). The gauge read 0 because the cockpit HUD was still the Vagrant's (fixed in 0.9.0, not
+confirmed). The canopy opens from a front hinge as the Vortex's (owner: good). 0.10.0 moves the gear to the model's
+mounts; the main legs are 3.95 m further aft while the weight is still the Vagrant's, so a rolling takeoff may not
+rotate. The model's gear doors are exported shut, so lowered legs pass through them.
+Owner on 0.10.0: gauge moves, hover is great, gear fixed; tips when taxiing. 0.11.0 adds two 10 kN burners driven by
+a 1 N copy of the Vortex's turbojet beside the turbofan (`AddAfterburners`, not flown; a copy of 0.10.0 is in
+`~/.local/share/unity/nuclear-option/good/`). Tipping, estimated: with the mains aft, the sideways margin at the centre
+of mass fell from about 1.2 m to 0.86 m.
+0.12.0: gear test positions and weight balance (see PLAN.md); 0.10.0 and 0.11.0 are kept in the same `good/`.
+Owner on 0.12.0: super stable ("I could drift"), park and hover great, cockpit good; weapons are out of scope for now.
+0.13.0 (not flown): the Vortex's throttle gauge (MIL and AFTERBURNER) on both HUDs, nozzle gauges never fade, and
+`tools/hud` (`dotnet build tools/hud -c Release`, a BepInEx plugin the mod now needs) hides them at 0 degrees.
+Still to do: nozzle thrust vectoring, afterburner flames that follow the nozzles, tuning from a test flight.
+`./mode.sh dev|play` switches between testing and playing with friends.
+
 ## Hover vents (v80, doors redone in v81, 2026-12-27, model only)
 Big belly vents, duct ramps, closing nozzles and wing roll vents (`src/vents.py`), awaiting the owner's verdict; see
 `PLAN_REAR_VTOL.md`. They replace the small side vents described below. Nothing of it moves in game yet.
 v81: four narrow doors per engine, straight across, with heat tiles inside and under the ramp, and plates that slide out into the
 nozzle corners. With the in-game wheels the doors touch the ground at 12.3 degrees nose up (v80: 8.4). Clip check 0 hits.
 
-## Where it stands (v81)
-v81 (2026-12-27). Full build: clip check 0 hits, gear fold check 0 points outside, no open edges. Nothing since 0.3.1 is in the
+## Where it stands (v83)
+v83 (2026-12-27): belly blend B2 built (`sculpt()`, `belly_z_at()` and the tables above them in `src/build.py`). The ridges run from the
+nose gear through both bays and fork at the bays' joint into the seams of the two inner vent doors; the trunks slope to one straight line
+a side, so the flat strip beside the hinges is gone; the trough carries on aft and its bottom turns round behind the rear bay. The bay
+doors' hinge edges have not moved. Vent doors redrawn: front ends parallel to the wing's leading edge, aft ends to its trailing edge; the innermost
+one opens 78 degrees on a hinge 10 mm lower (`src/vents.py`). The rear bay's centre seam opens by up to 3.3 mm more a side at its aft
+end, or the doors would cut each other. Open bay doors clear the ground by 18 cm (17 cm in the wire tool); open vent doors touch at 11.9
+degrees nose up. Clip check 0 hits. Landing gear and tiles unchanged. Model only, not in game. Image: `out/mockup/v83_belly.png`.
+v82 (2026-12-27): belly A2 built (`sculpt()` and `BULGE` in `src/build.py`, before the openings are cut, so doors, seals and
+bay walls follow). Centre line up 4.5 cm, a crease along each door down 5 cm, fading out over the nose doors and the rear bay's
+aft end; hinge edges, trunks, side bays and vents unchanged. Open bay doors clear the ground by 18 cm. Door backs lean
+2 to 4 mm at the centre seam so the pairs no longer touch; the clip check now covers each pair. Model only; the landing gear is still the old one.
+Full build: clip check 0 hits, gear fold check 0 points outside, no open edges. Nothing since 0.3.1 is in the
 installed mod or tested in game; `docs/` renders and `.blend` are old. The owner reviews `out/vagabond.blend` in Blender
 (File > Revert after a build). Details per version in `PLAN.md`, which also holds the stealth weak-spot todo.
 
@@ -41,7 +88,7 @@ Since v63:
 - The divider between the nozzles ends flush with the fins, with faceted sides and a thin cut-corner end (v79).
 - Hover vents, duct ramps, closing nozzles and roll vents (v80), vent doors redone with heat tiles (v81); see above.
 
-Parked by the owner (2026-12-27): vent doors v82, the next todo in `PLAN.md`.
+Parked by the owner (2026-12-27): brighter vent door tiles, in `PLAN.md`.
 
 Waiting on the owner: whether the V fins should move in game (recommended: yes, with a small notch at each fin root's front corner).
 Next after that: split the fuselage into nose, middle and tail for destructible parts.
@@ -49,12 +96,12 @@ Hover vents: about 1.0 m2 a side under the engines, plus a 0.41 m2 roll vent und
 
 Since v38, in the model:
 - Exhausts: KR-67-style hood and keel paddles with hinge fairings flush to the body; side vents with diamond doors.
-- Rear bay shortened so its doors stay flat; all weapon bay doors are dead flat (`iron()`).
+- Rear bay shortened so its doors stay flat (`iron()` levels the bays; since v82 the bulges are added on top).
 - Nose built from the `RADOME` table after the F-35, shorter canopy, F-35-style diverterless intakes and bumps.
 - Wing root blend (`ROOT_EDGE`, `cheek_ring`).
 - Belly: rounded ramp up to the exits, centre valley (`DIMPLE_*`), tail panel welded into `body`.
 
-Open: curved duct hiding the fan; gun port door.
+Open: gun port door.
 
 ## Earlier (v38)
 v38 (2026-12-25, owner: "I like it"): new lobster nozzle on the model, 0.56 x 0.30 m exits, fixed lips with nested plates top and bottom, one horizontal wedge vane per exit; hoods, flaps and vertical vanes removed. Details in `PLAN.md`. Clip check 0 hits (the fixed top lips join the deck and are excluded). Not in the installed mod; `docs/` renders and `.blend` are older.

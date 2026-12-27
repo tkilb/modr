@@ -1,9 +1,10 @@
 # The hover vents (owner, 2026-12-26/27; wires in tools/rear_mockup2.py): one long vent under each engine, a ramp in the engine's duct that
 # blocks the nozzle and feeds the vent, and a roll vent under each wing. Run from build.py once the belly doors are cut.
-VENT_X, VENT_AFT, VENT_FORE = (.18, .353, .527, .70, .97), (-7.72, -7.95), (-6.70, -6.47)      # belly vent: its sides and the lines between its
+VENT_X, VENT_AFT, VENT_FORE = (.18, .353, .527, .70, .97), (1.35/3.90, -7.95), (-2.90/3.70, VENT_Y)      # belly vent: its sides and the lines between its
 VENT_T = .011                                                             # thin enough that two doors' backs do not meet where the belly bends
-VX0, VXM, VX1 = VENT_X[0], VENT_X[2], VENT_X[4]                              # doors, one on the belly's lower corner; its ends at the corners and at the point
-def vent_end(x, e): return e[1] + (e[0] - e[1])*(abs(x) - VXM)/((VX1 if abs(x) > VXM else VX0) - VXM)
+VX0, VXM, VX1 = VENT_X[0], VENT_X[2], VENT_X[4]                              # doors, one on the belly's lower corner; each end: how it slopes away from its point (parallel to the wing's
+# trailing and leading edge, src/wing.py) and the point's y
+def vent_end(x, e): return e[1] + e[0]*abs(abs(x) - VXM)
 DUCT_X, DUCT_FWD = (NX - HW, NX + HW), -6.38                                 # the duct inside: sides, front end
 DUCT_TOP, DUCT_LOW = EXIT_Z + HH + .01, EXIT_Z - HH - .01
 RAMP_FORE, RAMP_AFT = -6.72, -7.80                                         # the opening in the duct's floor, which the ramp closes in flight
@@ -54,7 +55,8 @@ for s_ in (1, -1):
     ramps.append((mesh(f"vent_ramp{s_}", v, f, STEEL, sharp=20), Vector((0, RAMP_AFT, DUCT_LOW))))
     # vanes: bands that follow the skin across, flat in flight with the lower edge folded aft, upright in the hover
     for k in range(5):
-        y = -6.80 - k*.17; xs = [VX0 + .05 + i*(VX1 - VX0 - .10)/10 for i in range(11)]
+        y = -6.80 - k*.17; room = (VENT_FORE[1] - y - .045)/-VENT_FORE[0]      # clear of the opening's slanted front end
+        xa, xb = max(VX0 + .05, VXM - room), min(VX1 - .05, VXM + room); xs = [xa + i*(xb - xa)/10 for i in range(11)]
         pivot = Vector((0, y, max(max(under_(s_*x, y), under_(s_*x, y - .32)) for x in xs) + .05))
         rings = [[(s_*x, y + dy, under_(s_*x, y) + dz) for dy, dz in ((-.006, .048), (.006, .048), (.006, .155), (-.006, .155))] for x in xs]
         vent_vanes.append((grid(f"vent_vane{s_}_{k}", rings, STEEL), pivot))
@@ -62,14 +64,14 @@ for s_ in (1, -1):
     for k, (xa, xb) in enumerate(zip(VENT_X, VENT_X[1:])):
         pts = [(s_*xa, vent_end(xa, VENT_AFT)), (s_*xb, vent_end(xb, VENT_AFT)), (s_*xb, vent_end(xb, VENT_FORE)), (s_*xa, vent_end(xa, VENT_FORE))]
         d = cut([((px, py, 0), Vector((qy - py, px - qx, 0)).normalized()) for (px, py), (qx, qy) in zip(pts, pts[1:] + pts[:1])],
-                lambda c: c.z < -.45 and in_outline(c, pts), f"vent_door{s_}_{k}")
+                lambda c: c.z < -.45 and in_outline(c, pts), f"vent_door{s_}_{k}", dist=1e-5)
         def shaft(p): return Vector((s_*min(max(abs(p.x), DUCT_X[0]), DUCT_X[1]), min(max(p.y, RAMP_AFT), RAMP_FORE), DUCT_LOW - .016))
         walls(f"fan_duct_vent_wall{s_}_{k}", d, shaft, lambda p, q: any(abs(abs(p.x) - x) < 2e-3 and abs(abs(q.x) - x) < 2e-3 for x in VENT_X[1:-1]))
         x_ = xb if k > 1 else xa                                         # it hangs from its side away from the points
         rim_ = sorted((v.co.copy() for v in d.data.vertices if abs(abs(v.co.x) - x_) < 1e-3), key=lambda p: p.y); p, q = rim_[0], rim_[-1]
-        p.z -= .015; q.z -= .015                                         # offset hinge, so the opening edge clears the skin
+        dz = .015 if k else .025; p.z -= dz; q.z -= dz                                         # offset hinge, so the opening edge clears the skin
         centre = sum((v.co for v in d.data.vertices), Vector())/len(d.data.vertices); way_ = (q - p).normalized()
-        vent_doors.append((d, p, way_, (88, 88, 80, 70)[k]*min((1, -1), key=lambda g: (about(p, way_, g*30) @ centre).z), (.02, .06, 0, .02)[k]))
+        vent_doors.append((d, p, way_, (78, 88, 80, 70)[k]*min((1, -1), key=lambda g: (about(p, way_, g*30) @ centre).z), (.02, .06, 0, .02)[k]))
     # the two middle doors hang from thin strips along the opening, which also close the line of sight through the gap
     for k, x, lean in ((1, VENT_X[1], -.018), (2, VENT_X[3], .018)):
         y0, y1 = vent_end(x, VENT_AFT) + .03, vent_end(x, VENT_FORE) - .03
@@ -149,7 +151,8 @@ bmesh.ops.dissolve_degenerate(bm, dist=.0012, edges=[e for e in bm.edges if all(
 bm.normal_update()                                                       # and join what the lines along the doors split beyond the opening
 def beyond(p): return p.y > vent_end(p.x, VENT_FORE) - 1e-3 or p.y < vent_end(p.x, VENT_AFT) + 1e-3
 bmesh.ops.dissolve_edges(bm, edges=[e for e in bm.edges if len(e.link_faces) == 2 and all(by_vent(v.co) and beyond(v.co) and min(abs(abs(v.co.x) - x) for x in VENT_X) < .004 for v in e.verts)
-                                    and abs((e.verts[0].co - e.verts[1].co).normalized().y) > .9 and e.calc_face_angle(9) < math.radians(1)], use_verts=True)
+                                    and abs((e.verts[0].co - e.verts[1].co).normalized().y) > .9 and e.calc_face_angle(9) < math.radians(1)], use_verts=False)
+bmesh.ops.dissolve_verts(bm, verts=[v for v in bm.verts if by_vent(v.co) and len(v.link_edges) == 2 and (v.link_edges[0].other_vert(v).co - v.co).angle(v.co - v.link_edges[1].other_vert(v).co, 9) < .02])     # not the opening's corners
 bm.normal_update(); fs = [f for f in bm.faces if by_vent(f.calc_center_median())]
 bmesh.ops.reverse_faces(bm, faces=[f for f in fs if f.normal.z > .2])
 print("MESH vent openings: open edges", open_, "before cleaning,", sum(e.is_boundary for e in bm.edges), "after, upside-down faces", sum(f.normal.z > .2 for f in fs))

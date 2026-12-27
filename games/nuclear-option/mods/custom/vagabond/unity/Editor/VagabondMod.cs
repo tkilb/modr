@@ -12,7 +12,7 @@ using UnityEngine.Rendering;
 
 public static class VagabondMod
 {
-    private const string Key = "vagabond", Name = "FS-53 Vagabond", Code = "FS-53", Version = "0.3.1";
+    private const string Key = "vagabond", Name = "FS-53 Vagabond", Code = "FS-53", Version = "0.16.0";
     private const string Folder = "Assets/Blueprinter/Mods/Vagabond";
     private const string Game = "Assets/Blueprinter/_donotship";
     private const string StockDefinition = Game + "/MonoBehaviour/VTOLTrainer1_PLACEHOLDER.asset";
@@ -47,6 +47,7 @@ public static class VagabondMod
             .Where(c => c != null)
             .Sum(c => Replace(new SerializedObject(c), stock, definition));
         CopyNozzleDisplays(prefab, definition);
+        Tune(prefab, definition);
         PrefabUtility.SavePrefabAsset(prefab);
         Debug.Log($"VAGABOND relinked {relinked} references in the prefab to the new definition");
 
@@ -56,7 +57,7 @@ public static class VagabondMod
         PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
         PrefabUtility.UnloadPrefabContents(contents);
         var saved = Load<GameObject>(prefabPath).transform.Find("VagabondModel");
-        if (saved == null || saved.GetComponentsInChildren<MeshFilter>(true).Count(f => f.sharedMesh != null) != parts)
+        if (saved == null || saved.GetComponentsInChildren<MeshFilter>(true).Count(f => f.sharedMesh != null && f.name.StartsWith("part")) != parts)
             throw new InvalidOperationException("the model was not saved in the prefab");
 
         AddToHangars(stock);
@@ -73,11 +74,96 @@ public static class VagabondMod
         foreach (var file in built) Debug.Log($"VAGABOND built {file} ({new FileInfo(file).Length} bytes)");
     }
 
+    // First pass at the flight model: Vagrant handling, Revoker performance. Every part stays where the Vagrant has
+    // it and mass, wing area, joints, gear and hover jets grow together, which keeps turn and roll response close.
+    // Masses in kg, thrust in N. The turbofan stays for the hover
+    // jets' sake; AddAfterburners puts Burner on top of it.
+    private const float EmptyMass = 13000f, Fuel = 6000f, WingArea = 85f, Thrust = 200000f, DragScale = 1.4f;
+    private const float MaxWeight = 22000f, GLimit = 9f, AlphaLimit = 20f, MaxSpeed = 400f;     // m/s
+    private const string RevokerPrefab = Game + "/GameObject/Fighter1_PLACEHOLDER.prefab";
+
+    private static void Tune(GameObject aircraft, ScriptableObject definition)
+    {
+        var parts = aircraft.GetComponentsInChildren<Component>(true).Where(c => c != null).ToArray();
+        float Total(string field) => parts.Sum(c => Floats(new SerializedObject(c)).Where(p => p.name == field).Sum(p => p.floatValue));
+
+        var mass = EmptyMass / Total("mass");
+        var fuel = Fuel / Total("fuelCapacity");
+        var wing = WingArea / Total("wingArea");
+        var thrust = Thrust / Total("staticThrust");
+
+        var scales = new Dictionary<string, float>
+        {
+            { "mass", mass }, { "breakForce", mass }, { "breakTorque", mass }, { "springRate", mass },
+            { "dampingRate", mass }, { "thrustMin", mass }, { "thrustMax", mass },
+            { "fuelCapacity", fuel }, { "fuelConsumptionMin", fuel }, { "fuelConsumptionMax", fuel },
+            { "wingArea", wing }, { "dragArea", DragScale }, { "staticThrust", thrust },
+        };
+        var values = new Dictionary<string, float> { { "gLimitPositive", GLimit }, { "alphaLimiter", AlphaLimit } };
+
+        // the Revoker's engine keeps its thrust higher up and faster than the Vagrant's
+        var altitude = Load<GameObject>(RevokerPrefab).GetComponentsInChildren<Component>(true).Where(c => c != null)
+            .Select(c => new SerializedObject(c).FindProperty("altitudeThrust")).First(p => p != null).animationCurveValue;
+
+        foreach (var part in parts)
+        {
+            var data = new SerializedObject(part);
+            foreach (var property in Floats(data))
+            {
+                if (scales.TryGetValue(property.name, out var scale)) property.floatValue *= scale;
+                else if (values.TryGetValue(property.name, out var value)) property.floatValue = value;
+            }
+            var ducted = data.FindProperty("thrustAtAirspeed");
+            if (ducted != null) ducted.animationCurveValue = Scaled(ducted.animationCurveValue, thrust);
+            var lapse = data.FindProperty("altitudeThrust");
+            if (lapse != null) lapse.animationCurveValue = altitude;
+            var speed = data.FindProperty("speedThrust");
+            if (speed != null) speed.animationCurveValue = AnimationCurve.Constant(0f, 600f, 1f);
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        var unit = new SerializedObject(definition);
+        Number(unit, "mass", EmptyMass);
+        Number(unit, "aircraftInfo.emptyWeight", EmptyMass);
+        Number(unit, "aircraftInfo.maxWeight", MaxWeight);
+        Number(unit, "aircraftInfo.maxSpeed", MaxSpeed * 3.6f);
+        unit.ApplyModifiedPropertiesWithoutUndo();
+
+        var parameters = new SerializedObject(unit.FindProperty("aircraftParameters").objectReferenceValue);
+        if (!AssetDatabase.GetAssetPath(parameters.targetObject).StartsWith(Folder))
+            throw new InvalidOperationException("the parameters asset is still the Vagrant's");
+        Number(parameters, "aircraftGLimit", GLimit);
+        Number(parameters, "maxSpeed", MaxSpeed);
+        parameters.ApplyModifiedPropertiesWithoutUndo();
+
+        Debug.Log($"VAGABOND flight: mass x{mass:0.00}, fuel x{fuel:0.00}, wing x{wing:0.00}, thrust x{thrust:0.00}");
+    }
+
+    private static IEnumerable<SerializedProperty> Floats(SerializedObject data)
+    {
+        var property = data.GetIterator();
+        while (property.Next(true))
+            if (property.propertyType == SerializedPropertyType.Float)
+                yield return property;
+    }
+
+    private static AnimationCurve Scaled(AnimationCurve curve, float scale) => new AnimationCurve(curve.keys
+        .Select(k => new Keyframe(k.time, k.value * scale, k.inTangent * scale, k.outTangent * scale)).ToArray());
+
+    private static void Number(SerializedObject data, string field, float value)
+    {
+        var property = data.FindProperty(field) ?? throw new MissingFieldException(field);
+        if (property.propertyType == SerializedPropertyType.Integer) property.intValue = Mathf.RoundToInt(value);
+        else property.floatValue = value;
+    }
+
     // Our model hangs on the fuselage root, and the Vagrant's airframe is switched off under it. Its gear,
-    // cockpit inside and pylons stay, and so do hit boxes and flight model.
+    // cockpit inside and pylons stay, and so do hit boxes. Tune changes how it flies.
     private static int Dress(GameObject aircraft)
     {
         SingleSeat(aircraft.transform);
+        MoveCockpit(aircraft.transform);
+        MoveGear(aircraft.transform);
 
         var keep = new Regex("gear_|wheel|_int(_|$)|tacscreen|throttle|joystick|wingPylon|pylon_fuselage");
         var hidden = 0;
@@ -126,9 +212,64 @@ public static class VagabondMod
                 piece.AddComponent<MeshFilter>().sharedMesh = part;
                 piece.AddComponent<MeshRenderer>().sharedMaterial = material;
             }
+            AddAfterburners(aircraft.transform, model.transform);
+            model.transform.localPosition = new Vector3(0f, 0f, Forward);
+            VortexSounds(aircraft.transform, Load<GameObject>(CanopyPrefab));
             Debug.Log($"VAGABOND model: {groups} parts, {hidden} Vagrant renderers switched off");
             return groups;
         }
+    }
+
+    // The Vagrant's weight sits well ahead of where this airframe's belongs. Rather than move its mass, lift and
+    // thrust (and so upset the hover), everything seen is moved this far forward over them.
+    private const float Forward = 1.71f;
+
+    // The Vagrant's gear: mains at the model's y -3.5, 2.19 out, folding forward; nose at y 3.5, just ahead of the
+    // lift fan, folding forward into its well (tools/gear_f22_mockup.py).
+    private static void MoveGear(Transform aircraft)
+    {
+        var moved = 0;
+        foreach (var component in aircraft.GetComponentsInChildren<Component>(true).Where(c => c != null))
+        {
+            var data = new SerializedObject(component);
+            var fold = data.FindProperty("foldDegrees");
+            var hinge = data.FindProperty("gearHinge")?.objectReferenceValue as Transform;
+            if (fold == null || hinge == null) continue;
+
+            var at = aircraft.InverseTransformPoint(hinge.position);
+            var nose = Mathf.Abs(at.x) < 0.5f;
+            var offset = aircraft.TransformVector(nose
+                ? new Vector3(0f, 0f, Forward - 0.19f)
+                : new Vector3(Mathf.Sign(at.x) * 0.55f, -0.052f, Forward - 1.95f));
+            hinge.position += offset;
+            var arms = data.FindProperty("movingParts");                // what the drag struts point at
+            for (var i = 0; arms != null && i < arms.arraySize; i++)
+                if (arms.GetArrayElementAtIndex(i).FindPropertyRelative("target").objectReferenceValue is Transform target
+                    && !target.IsChildOf(hinge))
+                    target.position += offset;
+            fold.floatValue = nose ? -90f : Mathf.Sign(fold.floatValue) * 96f;
+            if (!nose) data.FindProperty("hingeFoldMotion").vector3Value = new Vector3(0f, -0.2f, 0f);
+            data.ApplyModifiedPropertiesWithoutUndo();
+            moved++;
+        }
+        if (moved != 3) throw new InvalidOperationException($"expected three gear legs, moved {moved}");
+        Debug.Log("VAGABOND gear: moved to the model's mounts");
+    }
+
+    // The cockpit's inside, pilot, canopy and ladder go forward with the model. The cockpit parts themselves carry
+    // mass, lift and hit boxes, and stay.
+    private static void MoveCockpit(Transform aircraft)
+    {
+        bool Physical(Transform t) => t.GetComponents<Component>().Where(c => c != null).Any(c =>
+        {
+            var data = new SerializedObject(c);
+            return data.FindProperty("wingArea") != null || data.FindProperty("dragArea") != null;
+        });
+        var front = Child(aircraft, "cockpit_R/cockpit_F");
+        var seen = Child(aircraft, "cockpit_R").Cast<Transform>().Concat(front.Cast<Transform>())
+            .Where(t => t != front && !Physical(t)).Append(Child(aircraft, "ladder")).ToArray();
+        foreach (var t in seen) t.position += aircraft.TransformVector(new Vector3(0f, 0f, Forward));
+        Debug.Log($"VAGABOND cockpit: moved forward {string.Join(" ", seen.Select(t => t.name))}");
     }
 
     // One seat: the Vagrant's back seat, its crew member and rear canopy are switched off, and the front canopy
@@ -152,6 +293,203 @@ public static class VagabondMod
         // lift (0.22, src/poc_mesh.py), down and tipped nose first by CANOPY_DROP and CANOPY_TILT
         frame.SetPositionAndRotation(aircraft.TransformPoint(new Vector3(0f, 0.061f, 4.63f)),
             aircraft.rotation * Quaternion.Euler(0.97f, 0f, 0f));
+        FrontHinge(aircraft, frame, vortex);
+        VortexCockpit(aircraft, frame, vortex);
+    }
+
+    // The Vagrant's canopy swings to the side. Ours turns about the Vortex's pivot instead, ahead of the frame, so it
+    // lifts from the back. The game turns the inner of the two hinges, which follows the outer one.
+    private static void FrontHinge(Transform aircraft, Transform frame, Transform vortexFrame)
+    {
+        var outer = Child(aircraft, "cockpit_R/cockpit_F/canopyHinge_F1");
+        Vector3 place = frame.position;
+        var turn = frame.rotation;
+        outer.SetPositionAndRotation(frame.TransformPoint(vortexFrame.InverseTransformPoint(vortexFrame.parent.position)),
+            turn * Quaternion.Inverse(vortexFrame.rotation) * vortexFrame.parent.rotation);
+        frame.SetPositionAndRotation(place, turn);
+
+        SerializedProperty Angle(SerializedObject data) => data.FindProperty("canopyHinges")?.GetArrayElementAtIndex(0).FindPropertyRelative("hingeAngle");
+        var angle = vortexFrame.GetComponents<Component>().Select(c => Angle(new SerializedObject(c))).First(a => a != null).floatValue;
+        foreach (var component in frame.GetComponents<Component>())
+        {
+            var data = new SerializedObject(component);
+            var property = Angle(data);
+            if (property == null) continue;
+            property.floatValue = angle;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            Debug.Log($"VAGABOND canopy: front hinge, opens {angle} degrees");
+        }
+    }
+
+    // The Vortex's panel, screen, controls, seat and pilot, each as far from our canopy as it is from the Vortex's.
+    // The view follows the pilot's head.
+    private static void VortexCockpit(Transform aircraft, Transform frame, Transform vortexFrame)
+    {
+        var ours = Child(aircraft, "cockpit_R/cockpit_F");
+        var theirs = Child(Load<GameObject>(CanopyPrefab).transform, "liftFan/cockpit");
+
+        Transform Move(string to, string from)     // a parent has to be moved before its children
+        {
+            Transform part = Child(ours, to), source = Child(theirs, from);
+            part.localScale = source.localScale;
+            part.SetPositionAndRotation(frame.TransformPoint(vortexFrame.InverseTransformPoint(source.position)),
+                frame.rotation * Quaternion.Inverse(vortexFrame.rotation) * source.rotation);
+            return part;
+        }
+        void Swap(string to, string from) => Wear(Move(to, from), Child(theirs, from));
+
+        Swap("cockpit_F_int", "cockpit_int");
+        Swap("cockpit_F_int/tacscreen", "cockpit_int/tacScreen");
+        Swap("cockpit_F_int/joystick", "cockpit_int/joystick");
+        Move("cockpit_F_int/throttlePivot", "cockpit_int/throttlePivot");
+        Swap("cockpit_F_int/throttlePivot/throttle", "cockpit_int/throttlePivot/throttle");
+        Swap("cockpit_F_int/warningLights", "cockpit_int/warningLights");
+        Swap("cockpit_F_int/warningLightsTerrain", "cockpit_int/warningLightsTerrain");
+        Swap("cockpit_F_int_simple", "cockpit_int_simple");
+        var pilot = Move("pilot", "pilot");
+        // the two pilots' skeletons differ, so line up the eyes, not the pilots
+        Transform Eye(Transform root) => (Transform)root.GetComponentsInChildren<Component>(true).Where(c => c != null)
+            .Select(c => new SerializedObject(c).FindProperty("cockpitViewPoint")).First(p => p != null).objectReferenceValue;
+        pilot.position += frame.TransformPoint(vortexFrame.InverseTransformPoint(Eye(vortexFrame.root).position)) - Eye(aircraft).position;
+        Swap("pilot/EjectionSeat", "pilot/EjectionSeat");
+
+        // the screen's layout goes with its panel; it is the game's own, so nothing of it is copied
+        UnityEngine.Object Layout(Transform panel) => panel.GetComponents<Component>()
+            .Select(c => new SerializedObject(c).FindProperty("tacScreenUIPrefab")).First(p => p != null).objectReferenceValue;
+        var layout = Layout(Child(theirs, "cockpit_int"));
+        foreach (var component in Child(ours, "cockpit_F_int").GetComponents<Component>())
+        {
+            var data = new SerializedObject(component);
+            var property = data.FindProperty("tacScreenUIPrefab");
+            if (property == null) continue;
+            property.objectReferenceValue = layout;
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+
+    // An afterburner is lit by a turbojet's nozzle, and the Vagrant has a turbofan, which its hover jets need. So a
+    // second engine with no thrust of its own, a copy of the Vortex's, only drives two burners beside the real one.
+    // Their thrust leaves through the rear nozzle's transform, so it swivels with it; the flames stay on our exits
+    // (src/build.py prints where).
+    private const float Burner = 20000f;
+    private static readonly Vector3 Exit = new Vector3(0.57f, -0.07f, -8.13f);
+
+    private static void AddAfterburners(Transform aircraft, Transform model)
+    {
+        var vortex = Load<GameObject>(CanopyPrefab);
+        Component[] With(Transform root, string field) => root.GetComponentsInChildren<Component>(true)
+            .Where(c => c != null && new SerializedObject(c).FindProperty(field) != null).ToArray();
+
+        var donorJet = With(vortex.transform, "turbineSpoolAudio").First();
+        var donor = With(vortex.transform, "afterburners").Select(c => new SerializedObject(c).FindProperty("afterburners"))
+            .First(list => list.arraySize > 0).GetArrayElementAtIndex(0);
+        var main = With(aircraft, "afterburners").First(c => c.name.StartsWith("nozzle_main"));
+        var part = (Component)new SerializedObject(main).FindProperty("part").objectReferenceValue;
+
+        var holder = new GameObject("burnerDriver") { layer = main.gameObject.layer };
+        holder.transform.SetParent(part.transform, false);
+        AudioSource Silent()
+        {
+            var sound = holder.AddComponent<AudioSource>();
+            sound.playOnAwake = false;
+            sound.mute = true;
+            return sound;
+        }
+        var jet = holder.AddComponent(donorJet.GetType());
+        EditorUtility.CopySerialized(donorJet, jet);
+        var nozzle = holder.AddComponent(main.GetType());
+        EditorUtility.CopySerialized(main, nozzle);
+
+        var engine = new SerializedObject(jet);
+        SerializedProperty Field(SerializedObject of, string name) => of.FindProperty(name) ?? throw new MissingFieldException(name);
+        void Refs(SerializedObject of, string field, params UnityEngine.Object[] values)
+        {
+            var list = Field(of, field);
+            list.arraySize = values.Length;
+            for (var i = 0; i < values.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+        }
+        Field(engine, "maxThrust").floatValue = 1f;
+        Field(engine, "maxSpeed").floatValue = 2000f;
+        foreach (var name in new[] { "fuelConsumptionMin", "fuelConsumptionMax", "turbineAudioVolume" })
+            Field(engine, name).floatValue = 0f;
+        Field(engine, "turbineSpoolAudio").objectReferenceValue = Silent();
+        Field(engine, "turbineIntakeAudio").objectReferenceValue = Silent();
+        Refs(engine, "nozzles", nozzle);
+        Refs(engine, "vectoringTransforms");
+        Refs(engine, "criticalParts", part);
+        engine.ApplyModifiedPropertiesWithoutUndo();
+
+        var wiring = new SerializedObject(nozzle);
+        Field(wiring, "turbojet").objectReferenceValue = jet;
+        Field(wiring, "engine").objectReferenceValue = null;
+        Field(wiring, "thrustProportion").floatValue = 1f;
+        Field(wiring, "pitchThrust").floatValue = 0f;
+        var burners = Field(wiring, "afterburners");
+        burners.arraySize = 2;
+        for (var i = 0; i < 2; i++)
+        {
+            var burner = burners.GetArrayElementAtIndex(i);
+            burner.boxedValue = donor.boxedValue;
+            var exit = aircraft.TransformPoint(new Vector3(i == 0 ? -Exit.x : Exit.x, Exit.y, Exit.z));
+            Renderer Flame(string field, float scale)
+            {
+                var source = (Renderer)donor.FindPropertyRelative(field).objectReferenceValue;
+                var copy = UnityEngine.Object.Instantiate(source.gameObject, model);
+                copy.name = source.name + (i == 0 ? "_L" : "_R");
+                copy.transform.SetPositionAndRotation(exit, aircraft.rotation);
+                copy.transform.localScale = Vector3.Scale(source.transform.localScale, new Vector3(scale, scale, 1f));
+                return copy.GetComponent<Renderer>();
+            }
+            AudioSource Sound(string field)
+            {
+                var speaker = new GameObject($"{field}_{i}");
+                speaker.transform.SetParent(model, false);
+                speaker.transform.position = exit;
+                var sound = speaker.AddComponent<AudioSource>();
+                EditorUtility.CopySerialized(donor.FindPropertyRelative(field).objectReferenceValue, sound);
+                return sound;
+            }
+            burner.FindPropertyRelative("flameRenderer").objectReferenceValue = Flame("flameRenderer", 0.55f);
+            burner.FindPropertyRelative("nozzleGlowRenderer").objectReferenceValue = Flame("nozzleGlowRenderer", 0.45f);
+            burner.FindPropertyRelative("source").objectReferenceValue = Sound("source");
+            burner.FindPropertyRelative("distantSource").objectReferenceValue = Sound("distantSource");
+            burner.FindPropertyRelative("thrustDirection").objectReferenceValue = Field(wiring, "thrustTransform").objectReferenceValue;
+            burner.FindPropertyRelative("thrust").floatValue = Burner / 2;
+            burner.FindPropertyRelative("afterburnerVolume").floatValue /= 2;
+        }
+        wiring.ApplyModifiedPropertiesWithoutUndo();
+        Debug.Log("VAGABOND afterburners added, the turbofan kept");
+    }
+
+    // The Vortex's jet and fan sounds on the Vagrant's engine and thrust system.
+    private static void VortexSounds(Transform aircraft, GameObject vortex)
+    {
+        string Plain(UnityEngine.Object clip) => clip.name.Replace("_PLACEHOLDER", "");
+        var clips = AssetDatabase.GetDependencies(AssetDatabase.GetAssetPath(vortex))
+            .Select(path => AssetDatabase.LoadAssetAtPath<AudioClip>(path)).Where(c => c != null)
+            .GroupBy(Plain).ToDictionary(g => g.Key, g => g.First());
+        // the Vagrant's two front posts sound as the Vortex's lift fan
+        var fans = new Dictionary<string, string>
+        {
+            { "medusa_thrust", "Jet_Bougie_Fan_Exhaust" }, { "medusa_intake", "Jet_Bougie_Fan_Intake" },
+            { "Jet_Beef1_Turbine_Intake", "Jet_Bougie_Turbine_Intake" },
+        };
+        var swapped = 0;
+        foreach (var component in aircraft.GetComponentsInChildren<Component>(true).Where(c => c != null))
+        {
+            var data = new SerializedObject(component);
+            foreach (var property in References(data))
+            {
+                if (!(property.objectReferenceValue is AudioClip clip)) continue;
+                var name = Plain(clip);
+                if (!fans.TryGetValue(name, out var other)) other = name.Replace("Jet_Common_", "Jet_Bougie_");
+                if (other == name || !clips.TryGetValue(other, out var replacement)) continue;
+                property.objectReferenceValue = replacement;
+                swapped++;
+            }
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+        Debug.Log($"VAGABOND sounds: {swapped} clips are the Vortex's");
     }
 
     private static void Wear(Transform part, Transform from)
@@ -180,19 +518,71 @@ public static class VagabondMod
         }
 
         var displays = Referenced(holders).Where(IsDisplay).ToArray();
-        if (displays.Length != 2) throw new InvalidOperationException($"expected the screen and HUD, found {displays.Length} displays");
+        if (displays.Length != 3) throw new InvalidOperationException($"expected the screen and both HUDs, found {displays.Length} displays");
         foreach (var path in displays)
         {
             var copy = (GameObject)Own(path, holders);
+            FitThrottle(AssetDatabase.GetAssetPath(copy));
             foreach (var gauge in Gauges(AssetDatabase.GetAssetPath(copy)))
             {
                 var data = new SerializedObject(gauge);
                 Set(data, "sourceName", Key);
+                // never fade; tools/hud hides it at 0 degrees, finding it by the label's name
+                var fade = data.FindProperty("fade");
+                var label = (data.FindProperty("label") ?? data.FindProperty("nozzleText"))?.objectReferenceValue as Component;
+                if (fade != null && label != null)
+                {
+                    fade.boolValue = false;
+                    var faded = data.FindProperty("fadeRenderers");     // the Vortex's cockpit gauge lists none
+                    if (faded != null) faded.arraySize = 0;
+                    label.gameObject.name = "vagabondNozzleText";
+                    EditorUtility.SetDirty(label.gameObject);
+                }
                 data.ApplyModifiedPropertiesWithoutUndo();
             }
+            // the builder cannot link to a part inside these of the game's prefabs, so the mod carries its own
+            var parts = copy.GetComponentsInChildren<Component>(true).Where(c => c != null).Cast<UnityEngine.Object>().ToList();
+            foreach (var inner in Referenced(parts).Where(p => Path.GetFileName(p).StartsWith(Unlinkable))) Own(inner, parts);
             PrefabUtility.SavePrefabAsset(copy);
         }
     }
+
+    // Teaches a HUD's throttle gauge the Vortex's DRY, MIL and AFTERBURNER ranges. The gauge itself stays the
+    // Vagrant's: the flat and cockpit HUDs both draw one, and only the Vagrant's two line up as one.
+    private static void FitThrottle(string path)
+    {
+        Component Throttle(GameObject root) => root.GetComponentsInChildren<Component>(true)
+            .FirstOrDefault(c => c != null && new SerializedObject(c).FindProperty("throttleRegions") != null);
+
+        var contents = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            var ours = Throttle(contents);
+            if (ours == null) return;                                       // the cockpit screen
+            var kind = contents.name.Contains("Physical") ? "PhysicalHUDExtras" : "HUDExtras";
+            var theirs = new SerializedObject(Throttle(Load<GameObject>($"{Game}/GameObject/SmallFighter1_{kind}_PLACEHOLDER.prefab")));
+            var data = new SerializedObject(ours);
+            data.CopyFromSerializedProperty(theirs.FindProperty("afterburner"));
+            data.CopyFromSerializedProperty(theirs.FindProperty("throttleRegions"));
+            var pivot = data.FindProperty("throttleBoundaryPivot");       // the flat gauge has none to mark MIL with
+            if (pivot.objectReferenceValue == null)
+            {
+                var source = (Transform)theirs.FindProperty("throttleBoundaryPivot").objectReferenceValue;
+                var copy = UnityEngine.Object.Instantiate(source.gameObject, ours.transform);
+                copy.name = source.name;
+                pivot.objectReferenceValue = copy.transform;
+            }
+            data.ApplyModifiedPropertiesWithoutUndo();
+            PrefabUtility.SaveAsPrefabAsset(contents, path);
+            Debug.Log($"VAGABOND throttle: afterburner ranges on {contents.name}");
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
+    private const string Unlinkable = "Physical";     // the cockpit HUD's gauges
 
     // The Vagrant's paint schemes are links the builder cannot pack into a mod. The game needs at least one for
     // the player's faction (its Fly button fails without), so the Vagabond gets a flat grey one of its own for
@@ -262,7 +652,8 @@ public static class VagabondMod
 
     private static IEnumerable<Component> Gauges(string prefabPath) =>
         Load<GameObject>(prefabPath).GetComponentsInChildren<Component>(true)
-            .Where(c => c != null && c.GetType().Name == "NozzleGauge" && new SerializedObject(c).FindProperty("sourceName").stringValue != "");
+            // by field, not class: the cockpit's own HUD has another kind of gauge
+            .Where(c => c != null && !string.IsNullOrEmpty(new SerializedObject(c).FindProperty("sourceName")?.stringValue));
 
     private static long LocalId(UnityEngine.Object asset)
     {
