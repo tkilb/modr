@@ -18,7 +18,7 @@ def _draw(o, view, col, wide):
 pose(0); bpy.context.view_layer.update()
 for view in ("top", "side"):
     for o in scene.collection.objects:
-        if o.type != "MESH" or o.name.startswith(("fan_duct_bay", "fan_duct_throat", "liner")): continue
+        if o.type != "MESH" or o.name.startswith(("fan_duct_bay", "engine_duct")): continue
         if o.name in GEAR: _draw(o, view, "#1a7f37", 1.2)
         elif o.name.startswith(("missile", "store")): _draw(o, view, "#1c7ed6", 0.8)
         elif o.name.startswith("bay_door"): _draw(o, view, "#d9480f", 1.4)

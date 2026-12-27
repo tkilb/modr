@@ -1,5 +1,23 @@
 # Plan: finish the outer shell (2026-12-25)
 
+## Todo: sell the power visually (owner, 2026-12-26)
+"The cute extra two fans in the back won't convince most." The hover thrust has to look as big as it flies.
+Ideas, none agreed; mock up in wire first:
+Rear vents and nozzles are briefed separately for another agent: [PLAN_REAR_VTOL.md](PLAN_REAR_VTOL.md).
+**Built in v80, vent doors redone in v81 (model only, awaiting the owner's verdict), `src/vents.py`:** a big vent under each engine (about 1.0 m2 a side),
+a ramp in each duct that blocks the nozzle and feeds the vent, paddles that close until their tips meet, and roll vents under
+the wings (`pose(..., roll=1)`: 1 is full right stick). In game all of it is still exported shut and nothing moves.
+- [ ] **Next, parked by the owner 2026-12-27: vent doors v82** (`src/vents.py`, proposed, not yet approved). Keep the four doors.
+  - Line up the pointed ends of the vents with the wing's edge angles (they were drawn by eye), for stealth and a better match.
+  - Soften the creases between doors, except the one on the belly's lower corner (x .70), so they do not look faceted.
+  - Brighten the bronze and blued tiles: from a distance they nearly vanish in the shade under the belly.
+  - Then recheck clipping and the ground touch angle (v81: 12.3 degrees nose up).
+- [ ] Rear nozzles that visibly swivel down as one big duct each (F-35B three-bearing style).
+- [ ] A larger front lift fan with tall open doors, its blades clearly visible from the side.
+- [ ] Wing-root roll posts, so there are four visible points of lift.
+- [ ] Effects in hover: exhaust glow, heat haze, flames under the nozzles, heavy dust and spray.
+- [ ] Sound: a deeper, louder roar as the nozzles come down.
+
 ## Order of work (agreed 2026-12-25)
 1. **Rear shape:** nozzles and hood, fin roots, tail end. Do not blend into parts that are about to change.
 2. **Blending:** rebuild body, intakes and wing roots as one skin, nose to tail.

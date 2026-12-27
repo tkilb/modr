@@ -196,7 +196,7 @@ hoods = [[paddle(f"hood{s_}", "nozzle_upper_R", s_)] for s_ in (1, -1)]
 keels = [[paddle(f"keel{s_}", "nozzle_lower_R", s_)] for s_ in (1, -1)]
 nozzles = [o for parts in hoods + keels for o in parts]
 def hinge_of(sg): return Vector((0, EXIT_Y - .025, EXIT_Z + sg*.17))
-CLOSE_DEG = 13                                             # each paddle, to shut the exit in the hover
+CLOSE_DEG, PINCH_DEG = 20, 6.5                              # each paddle: until the tips meet, in the hover; pinched, in flight
 # the deck's shelves reach up past the seats: lower them onto the seat's plane, easing in ahead of the fins. Straight down
 # and rounded where it starts, so the engine hump runs into the seat without a fold (stage 2 of the owner's list)
 def tucked(x, z):
@@ -490,30 +490,7 @@ for bay_name, ends in (("front", FRONT_END), ("rear", REAR_END)):
     roof = [(x, y, CEIL) for x, y in right[:4] + right[4:] + left[::-1][1:-1]]
     mesh(f"fan_duct_bay_roof_{bay_name}", roof, [tuple(range(len(roof)))], INSIDE)
     for k, at in enumerate(SCYTHES[bay_name]): missiles += missile(f"missile_{bay_name}{k}", *at)
-VA, VB, VX0, VX1 = -7.30, -6.70, .68, .99                  # side vents: back, front, inner and outer edges
-vent_doors = []
-for s_ in (1, -1):
-    mid = (VX0 + VX1)/2
-    t_ = tree(body)                                     # the skin before the opening is cut, for the vanes
-    for k, (xa, xb, edge) in enumerate(((VX0, mid, VX0), (mid, VX1, VX1))):
-        x0, x1 = sorted((s_*xa, s_*xb)); point = math.tan(math.radians(30))*(xb - xa)/2
-        (pa, fa), (pb, fb) = chevron(x0, x1, VA, -point), chevron(x0, x1, VB, point)
-        d = cut([((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0))] + pa + pb,
-                lambda c: x0 < c.x < x1 and fa(c.x) < c.y < fb(c.x) and c.z < -.3, f"vent_door{s_}_{k}")
-        walls(f"fan_duct_vent_wall{s_}_{k}", d, lambda p: Vector((p.x, p.y, p.z + .11)), lambda a, b: abs(abs(a.x) - mid) < 2e-3 and abs(abs(b.x) - mid) < 2e-3)
-        mesh(f"fan_duct_vent_roof{s_}_{k}", [tuple(v.co + Vector((0, 0, .11))) for v in d.data.vertices], [list(q.vertices) for q in d.data.polygons], INSIDE)
-        pts = [v.co for v in d.data.vertices if abs(v.co.x - s_*edge) < 2e-3]
-        a, b = min(pts, key=lambda p: p.y).copy(), max(pts, key=lambda p: p.y).copy()
-        centre = sum((v.co for v in d.data.vertices), Vector())/len(d.data.vertices)
-        a.z -= .02; b.z -= .02                               # offset hinge, so the opening edge clears the skin
-        sign = min((1, -1), key=lambda g: (about(a, (b - a).normalized(), g*30) @ centre).z)
-        vent_doors.append((d, a, (b - a).normalized(), sign*60))
-    for k in range(4):                                       # vanes across the opening, following the skin just inside it
-        y = VB - .09 - k*(VB - VA - .18)/3
-        xs = [VX0 + .01 + i*(VX1 - VX0 - .02)/6 for i in range(7)]
-        def inside(x, dy, lift): return Vector((s_*x, y + dy, t_.ray_cast(Vector((s_*x, y + dy, -3)), Vector((0, 0, 1)))[0].z + lift))
-        rings = [[inside(x, dy, lift) for dy, lift in ((-.006, .02), (.006, .02), (.006, .09), (-.006, .09))] for x in xs]
-        grid(f"fan_duct_vent_vane{s_}_{k}", rings, STEEL)
+exec(open(os.path.join(SRC, "vents.py")).read())       # the hover vents, the ramp in each duct, the roll vents
 ya, yb, zl, zm, zh = -2.15, 1.15, -0.74, -0.55, -0.36
 # like the Ifrit's side doors: one point at each end, on the split line (owner, 2026-12-26). (corner y, point y)
 SIDE_AFT, SIDE_FORE = (-2.0, -2.15), (.80, 1.15)
@@ -651,7 +628,7 @@ def strip(rows, runs):                                   # closed box sections a
         ends[a] = ends.get(a, 0) + 1; ends[b] = ends.get(b, 0) + 1
         f += [(at[a] + k, at[a] + (k+1) % 4, at[b] + (k+1) % 4, at[b] + k) for k in range(4)]
     return v, f + [tuple(at[i] + k for k in range(4)) for i, n in ends.items() if n == 1]
-def fit_door(o, inward, T, seam=None, cover=False, wide=.03):
+def fit_door(o, inward, T, seam=None, cover=False, wide=.03, clear=.004):   # clear: from the door's back to the strip behind the seam
     bm, edges, co, out, way, each_, mitre = rim(o, inward)
     on_seam = lambda e: seam and all(seam(co[i]) for i in e)
     frame = [e for e in edges if not on_seam(e)]; used = {i for e in frame for i in e}
@@ -671,7 +648,7 @@ def fit_door(o, inward, T, seam=None, cover=False, wide=.03):
         pts = sorted({i for e in line for i in e}, key=lambda i: co[i].y)
         def stop(i, g, h):                               # where the seals' inner edges reach a strip of half width h
             n = side[i][0]; return co[i].y + g*((wide - h*n.dot(across[i]))/max(.25, abs(n.y)) + .006)
-        half = .007; lift = T + .004         # wide enough that no line of sight passes it, clear of the other door
+        half = .007; lift = T + clear         # wide enough that no line of sight passes it, clear of the other door
         (y0, y1), (t0, t1) = ((stop(pts[0], 1, h), stop(pts[-1], -1, h)) for h in (half, .001))
         def at(y):
             j = next(j for j in range(len(pts) - 1) if co[pts[j+1]].y >= y); a, b = pts[j], pts[j+1]; u = (y - co[a].y)/max(co[b].y - co[a].y, 1e-9)
@@ -697,7 +674,15 @@ for o, _, _ in well_doors: fit_door(o, up, DOOR_T, centre_line if "nose" in o.na
 for o, _, _ in bay_doors:
     if "side" in o.name: fit_door(o, lambda c: axis_point(c) - c, DOOR_T, lambda p: abs(p.z - zm) < 1e-3, "low" in o.name)
     else: fit_door(o, up, DOOR_T, centre_line, o.name.endswith("t1") or o.name.endswith("r1"))
-for o, *_ in vent_doors: fit_door(o, up, .008, lambda p: abs(abs(p.x) - (VX0 + VX1)/2) < 2e-3, o.name.endswith("_0"), .01)
+for o, *_ in vent_doors:
+    k = int(o.name[-1]); free = VENT_X[(1, 2, 2, 3)[k]]          # the edge towards its neighbour has no seal; the hinge side does
+    fit_door(o, up, VENT_T, lambda p: abs(abs(p.x) - free) < 2e-3, k == 1, .012, .008)
+    for p in o.data.polygons: p.use_smooth = p.normal.z < -.3 and p.material_index == 0
+line_vents(VENT_T)
+for o, *_ in roll_slats:                                    # no seals between the slats: the box behind them is dark
+    bm, _, co, _, way, *_ = rim(o, up)
+    for i in co: bm.verts[i].co += way[i]*GAP/2
+    bm.to_mesh(o.data); bm.free(); thicken(o, up, .007)
 
 # the body is smooth between its sharp edges, nose included (flat faces showed as steps, owner); the doors cut from it are flat,
 # but for the curved one over the lift fan
@@ -715,7 +700,7 @@ wing_lines = [[(2.1, -5.2), (3.9, -4.65), (5.7, -4.0)], [(3.9, -4.65), (3.9, -5.
 for line in [[(x, S(y)) for x, y in l] for l in body_lines] + wing_lines:
     decal(line, LINE)
 
-def pose(h, bays=0, gear=0, rev=0, tv=(0, 0), pinch=0):             # tv: each engine's vectoring, degrees of exhaust down (right, left)
+def pose(h, bays=0, gear=0, rev=0, tv=(0, 0), pinch=0, roll=0):     # tv: each engine's vectoring, degrees of exhaust down (right, left)
     gear_pose(gear)
     for o, pivot in vanes: o.matrix_world = about(pivot, Vector((1, 0, 0)), REVERSE*rev)
     shut = min(1.0, max(0.0, (gear - 0.93)/0.07))             # the wheel door closes once the leg is nearly up
@@ -723,10 +708,10 @@ def pose(h, bays=0, gear=0, rev=0, tv=(0, 0), pinch=0):             # tv: each e
         d.matrix_world = about(hinge, TILT.get(d.name, Vector((0, 1, 0))), turn*(1 - shut))
     for d, hinge, turn in bay_doors: d.matrix_world = about(hinge, TILT[d.name], turn*bays)
     for upper, lower, down in zip(hoods, keels, tv):
-        v = max(-TV_DEG, min(TV_DEG, down)); shut_ = CLOSE_DEG*max(h, .5*pinch)
+        v = max(-TV_DEG, min(TV_DEG, down)); shut_ = max(CLOSE_DEG*stage(h, .65, 1), PINCH_DEG*pinch)
         for o in upper: o.matrix_world = about(hinge_of(1), Vector((1, 0, 0)), shut_ + v*(1 - h))
         for o in lower: o.matrix_world = about(hinge_of(-1), Vector((1, 0, 0)), -shut_ + v*(1 - h))
-    for d, a, axis, turn in vent_doors: d.matrix_world = about(a, axis, turn*h)
+    vents_pose(h, roll)
     top_door.matrix_world = about(hinge_top, Vector((1, 0, 0)), 60*h)
     door_L.matrix_world = about(hinge_L, TILT[door_L.name], 63*h)
     door_R.matrix_world = about(hinge_R, TILT[door_R.name], -63*h)
@@ -745,9 +730,9 @@ os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "out", "vagabond.blend"))
 
 static = {o.name: tree(o) for o in scene.collection.objects if o.type == "MESH" and o.name not in core
-          and not o.name.startswith(("fan_door", "fan_duct", "fan_vane", "hood", "lip", "keel", "tvane", "bay_door", "vent_door", "missile", "store", "well_door"))}
+          and not o.name.startswith(("fan_door", "fan_duct", "fan_vane", "hood", "lip", "keel", "tvane", "bay_door", "vent_", "roll_", "missile", "store", "well_door"))}
 static_names = set(static)
-moving = nozzles + [top_door, door_L, door_R] + [d for d, *_ in vent_doors]
+moving = nozzles + [top_door, door_L, door_R] + vent_parts + [o for o, *_ in tip_plates]
 hits = {}
 for k in range(21):
     pose(k/20); bpy.context.view_layer.update()
@@ -766,6 +751,8 @@ def check(label, pairs):
         if tree(a, a.matrix_world.copy()).overlap(tree(b, b.matrix_world.copy())): hits.setdefault((a.name, b.name), []).append(label)
 def nozzle_pairs():                                       # every moving part of one nozzle against every other
     for upper, lower in zip(hoods, keels):
+        up_, low_ = ([o for o, p, _ in tip_plates if p is q[0]] for q in (upper, lower))
+        yield from ((a, b) for a in up_ for b in low_ + lower); yield from ((a, b) for a in low_ for b in upper)
         parts = upper + lower
         for i, a in enumerate(parts):
             for b in parts[i+1:]: yield a, b
@@ -799,6 +786,16 @@ for k in range(5):                                    # reverse vanes, with the 
 for pair in [("hood1_0", "body_deck"), ("hood-1_0", "body_deck"), ("keel1_0", "body"), ("keel-1_0", "body")]:
     hits.pop(pair, None)                                    # the fixed lips are joined into the deck and belly panel
 for (a, b), v in hits.items(): print("CLIP", a, "vs", b, "at %", v)
+inside_ = [o for o in scene.collection.objects if o.name.startswith(("fan_duct_vent_wall", "fan_duct_vent_beam", "fan_duct_roll_box"))] + [o for o in scene.collection.objects if o.name.startswith(("store", "pylon"))]
+still = [(o.name, tree(o)) for o in inside_]
+for roll in (0, 1, -1):                                 # the vents' moving parts against each other, their walls and the stores
+    for k in range(21):
+        pose(k/20, roll=roll); bpy.context.view_layer.update(); ts = [(o.name, tree(o, o.matrix_world.copy())) for o in vent_parts]
+        for i, (a, t) in enumerate(ts):
+            for b, u in ts[i+1:] + [w for w in still if not a.startswith("vent_door") or "beam" in w[0]]:
+                if t.overlap(u): hits.setdefault((a, b), []).append(k*5)
+for (a, b), v in hits.items():
+    if a.startswith(("vent_", "roll_")): print("CLIP", a, "vs", b, "at %", sorted(set(v)))
 seals = [(o.name, tree(o)) for o in scene.collection.objects if "_seal_" in o.name]
 for k in range(21):                                   # the fan's and the vents' doors against every seal
     pose(k/20); bpy.context.view_layer.update()
