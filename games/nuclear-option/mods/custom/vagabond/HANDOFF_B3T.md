@@ -4,10 +4,11 @@
 - Belly is **B3T** (mock: `tools/belly_smooth_mockup.py`, kind `B3T`). Replaces the locked v83 belly.
 - Gear stands about 10 cm taller.
 - Fix the whole nozzle area: spike, petals, sliver and block where they meet the belly.
+- Main gear doors: **F-22 variant B** (`tools/gear_f22_cutout_mockup.py`), with cut edges lined up with the wing (front edges to the leading-edge angle, rear to the trailing edge, long sides along the airflow) and shut doors flush, hairline gap, no lip. Being built.
 - Vents stay; the single swivel nozzle is a parked backup.
 
 ## Open
-- Main gear door outline: F-22 variant A, B or C (`tools/gear_f22_cutout_mockup.py`; B suggested). Keep the current outline until chosen.
+- Bay hinge edge curve: recommended to leave as is; owner has not confirmed.
 
 ## Built (Walt)
 Stages: 1 belly skin, 2 nozzle area, 3 hinge lines and clearances, 4 taller gear and doors, 5 intake lip, checks, renders in `out/b3t/`.
