@@ -24,5 +24,6 @@ hover jets are not counted.
   Vagrant), a more noticeable afterburner, less hover margin (hover runs on the turbofan).
 - [ ] Recheck the table with a real loadout, then check hover and takeoff at max weight.
 - [ ] Settle the price for the power: see "justify the VTOL power" in [PLAN.md](PLAN.md).
+- [ ] Power may need to come down (owner, 2026-12-28, after flying 0.17.0 with pitch vectoring: "it felt fine, we may have to tune the power down").
 
 The target stays: as easy to fly as the Vagrant, as fast and capable as the Revoker, and better to fly than the Vortex.

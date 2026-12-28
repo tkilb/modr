@@ -760,8 +760,9 @@ for o in (door_L, door_R): fit_door(o, up, DOOR_T, centre_line, o is door_R, hin
 # the nose doors are narrow, so they roll the most: their strip sits higher and its free edge tips up, or it bites the other door
 for o, h_, _ in well_doors: fit_door(o, up, DOOR_T, centre_line if "nose" in o.name else None, o.name == "well_door_nose1", wide=.012, clear=.018 if "nose" in o.name else .004, hinge=h_ if "nose" in o.name else None, reach=.0195, tilt=.3)
 for o, _, _, kind in main_doors:
-    fit_door(o, up, DOOR_T, on_main_seam, wide=.012, under=.006)
-    if kind == "side": corner_strip(o, DOOR_T)
+    fit_door(o, up, DOOR_T, on_main_seam, wide=.028 if kind == "side" else .012, under=.006)      # the side door's wide seal closes the sight lines; the wheel brushes a wider one on the wing door
+    if kind == "wing": corner_strip(o, DOOR_T)
+    if kind == "side": relieve_corners(o)
 for o, h_, _ in bay_doors:
     if "side" in o.name: fit_door(o, lambda c: axis_point(c) - c, DOOR_T, lambda p: abs(p.z - zm) < 1e-3, "low" in o.name)
     else: fit_door(o, up, DOOR_T, centre_line, o.name.endswith("t1") or o.name.endswith("r1"), hinge=h_, **(dict(clear=.014, reach=.021, tilt=.3) if "rear" in o.name else {}))     # the rear pair rolls more

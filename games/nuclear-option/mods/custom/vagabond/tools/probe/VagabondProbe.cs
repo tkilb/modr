@@ -8,7 +8,7 @@ namespace VagabondProbe
 {
     // Writes the live thrust swivel and nozzle gauge data of every aircraft to the BepInEx log, to compare the
     // Vagabond with the VT-7. Uses only Unity calls and names; nothing from the game's code. Dev mode only.
-    [BepInPlugin("tylerkilburn.nuclearoption.vagabondprobe", "Vagabond probe", "0.2.0")]
+    [BepInPlugin("tylerkilburn.nuclearoption.vagabondprobe", "Vagabond probe", "0.3.0")]
     public class VagabondProbePlugin : BaseUnityPlugin
     {
         private static readonly string[] Watched = { "DuctedThrustSystem", "NozzleGauge", "ReactionControlSystem" };
@@ -27,7 +27,23 @@ namespace VagabondProbe
         private class Watcher : MonoBehaviour
         {
             internal VagabondProbePlugin Probe;
-            private void Update() => Probe.Tick();
+            private void Update() { Probe.Vector(); Probe.Tick(); }
+        }
+
+        private float _nextVector;
+
+        // the thrust line the vectoring test turns (unity/Editor/VagabondMod.cs), with the speed it happens at
+        private void Vector()
+        {
+            if (Time.unscaledTime < _nextVector) return;
+            _nextVector = Time.unscaledTime + .5f;
+            foreach (var tip in FindObjectsOfType<Transform>())
+            {
+                if (tip.name != "vagabondVector") continue;
+                var body = tip.GetComponentInParent<Rigidbody>();
+                var angle = tip.localEulerAngles;
+                Report(tip.GetInstanceID(), $"vector x={Mathf.DeltaAngle(0, angle.x):0} y={Mathf.DeltaAngle(0, angle.y):0} z={Mathf.DeltaAngle(0, angle.z):0} speed={(body ? Mathf.Round(body.velocity.magnitude / 10) * 10 : -1)}");
+            }
         }
 
         private void Tick()

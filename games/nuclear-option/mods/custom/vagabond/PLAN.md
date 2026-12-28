@@ -1,24 +1,40 @@
 # Plan: finish the outer shell (2026-12-25)
 
 ## Side-fold reshape, in parts (owner approved 2026-12-28: "I like it!!"; resume from the first unticked box)
-**Parked 2026-12-28.** Next: part 2. The main legs in `src/main_legs.py` are stand-in bars; nose spring change is uncompiled.
+All three parts done (2026-12-28). The nose spring change is uncompiled.
 Design: `tools/gear_side_mockup.py`, images `out/mockup/gear/side_*`. It replaces the main gear below (nose unchanged).
 Rules: body-hinged, folds outward, today's belly, max 2 flaps per gear, no fixed plate or slots, mains beefier than nose.
 - [x] 1. Doorways, side door and wing door, wells (incl. wing joint inner end caps)
-- [ ] 2. Braced arm, post, ram, links, wheel; slimmer post collar (tyre gap 6 mm at hard squeeze, want 10+) and longer
+- [x] 2. Braced arm, post, ram, links, wheel; slimmer post collar (tyre gap 6 mm at hard squeeze, want 10+) and longer
       strut overlap (13 cm now)
-- [ ] 3. Full build, clip, hole and fold checks on both sides, renders
+- [x] 3. Full build, clip, hole and fold checks on both sides, renders
 
 Notes:
 - Part 1 done (2026-12-28): full `./build.sh` gives CLIP hits 0 over the whole motion, both sides, also with the bay doors opening past the
-  lowered gear; folded gear 0 points outside. These checks used the stand-in legs below, so parts 2 and 3 must run them again.
+  lowered gear; folded gear 0 points outside. These checks used stand-in legs; part 2 ran them again with the real ones.
 - `src/main_wells.py`: creases found on the uncut skin, outlines `SIDE_PLAN` / `WING_PLAN`, wells, wing joint end caps, timeline `MAIN_SEQ`
   ("doors shut" is the nose gear's, unchanged). Doors: `well_door_side1/-1` (155 degrees) and `well_door1/-1` (wing door, 100 degrees).
   `well_door_small*` and `well_door_leg*` are gone.
-- `corner_strip` puts a folded strip on the side door's back, behind the seam on the crease (a flat strip left it open). `fit_door` has a new
+- Part 3 done (2026-12-28): the side door's seal reaches 28 mm (wing door 12: the wheel brushed anything from 20), corner strip end margin .031.
+  Full `./build.sh`: CLIP hits 0, both sides folded 0 points outside. Seen past the shut doors, worst side: 20 cm2 below, 18.5 rear, 14 from
+  45 degrees outboard, 12 front, 9 from 20 degrees (this replaces the figures below). Final views: `out/mockup/gear/final_*.png`.
+- Side door ends angled (owner, 2026-12-28: "angled ends, no saw teeth"; accepted "for now", so it may change until UV unwrapping): `SIDE_SLANT` .18 m longer at each end along the hinge than at
+  the seam; the wing door is unchanged. The well flares with it, and `relieve_corners` shortens the hinge-side corners 6 mm. .28 hit the body.
+  Full build: CLIP hits 0, folded 0 points outside. Seen past the shut doors now about 44 cm2 from 45 degrees outboard, 24 rear, 18 below,
+  12 front. Renders `out/mockup/gear/p10_*.png`.
+- `corner_strip` covers the seam between the two doors. Since 2026-12-28 (owner: the lip on the hanging side door looked odd) it rides on the wing door's
+  back, inside the well. So the wing door now shuts before the side door (`MAIN_SEQ`), and the lip has an 18 cm gap where the door swings past the post.
+  Cost: seen past the shut doors rose to about 35 cm2 from 45 degrees outboard (was 27), 19 from the rear (14), 11 from the front (6), 7 from below (2). `fit_door` has a new
   option `under`: these doors' seals reach 6 mm out behind the frame. `fan_duct_bay_welledge*` is the wells' dark lip.
-- `src/main_legs.py` is a STAND-IN: plain bars with the mockup's sizes and motion. Part 2 replaces the shapes. `src/nose_leg.py` uses its
-  helpers (`solid_tube`, `bar`, `aim`, `X_`, `Y_`, `Z_`, `RUBBER`): keep them.
+- Part 2 done (2026-12-28): full `./build.sh` gives CLIP hits 0 and both sides folded 0 points outside. `src/main_legs.py` has the real shapes on
+  the mockup's layout and motion: two forged I-beam limbs, middle beam with the ram's fork, stepped post, forked torque links, foot, axle, brake,
+  ram with a fixed mount (new part `main_ram_mount`). `src/nose_leg.py` uses its helpers (`solid_tube`, `bar`, `aim`, `X_`, `Y_`, `Z_`, `RUBBER`): keep them.
+  - Tyre to post: 11.4 mm at the tightest of 0, 5, 10, 15 and 20 cm of squeeze (build line `GEAR main strut overlap`). Post 84 mm radius low
+    down, collar 88 (was 90 and 102). Strut overlap 19 cm hanging, 31 standing.
+  - The post's top is a cone: the wing door's edge passes it at 7 % of the motion with about 9 mm to spare. A taller or squarer top hits it.
+    `src/main_wells_check.py` now samples the nearest distances there too.
+  - The main tyre's sidewall is now rubber (it was coloured as rim). The nose tyre has the same fault, left alone (`NWR*.73` in `src/nose_leg.py`).
+  - Close-ups, both sides: `out/mockup/gear/p8_*.png`. Stores hidden, extra fill light.
 - Open, for part 3: thin sight lines past the shut doors (build line `GEAR main wells seen past the shut doors`, 5 mm rays, light well or gear
   seen): per side about 27 cm2 from 45 degrees outboard, 14 from the rear, 6 from the front, 2 from below and from 20 degrees. Likely the 3 mm gap at the side
   door's lower edge, where the view passes over the 12 mm seal (not traced). Try `wide=.020`; the corner strip's .015 end margin must then grow too.

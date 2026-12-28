@@ -12,7 +12,7 @@ using UnityEngine.Rendering;
 
 public static class VagabondMod
 {
-    private const string Key = "vagabond", Name = "FS-53 Vagabond", Code = "FS-53", Version = "0.16.0";
+    private const string Key = "vagabond", Name = "FS-53 Vagabond", Code = "FS-53", Version = "0.17.0";
     private const string Folder = "Assets/Blueprinter/Mods/Vagabond";
     private const string Game = "Assets/Blueprinter/_donotship";
     private const string StockDefinition = Game + "/MonoBehaviour/VTOLTrainer1_PLACEHOLDER.asset";
@@ -212,6 +212,7 @@ public static class VagabondMod
                 piece.AddComponent<MeshFilter>().sharedMesh = part;
                 piece.AddComponent<MeshRenderer>().sharedMaterial = material;
             }
+            AddVectoring(aircraft.transform);          // first: the burners copy the main nozzle's thrust line
             AddAfterburners(aircraft.transform, model.transform);
             model.transform.localPosition = new Vector3(0f, 0f, Forward);
             VortexSounds(aircraft.transform, Load<GameObject>(CanopyPrefab));
@@ -374,6 +375,32 @@ public static class VagabondMod
             property.objectReferenceValue = layout;
             data.ApplyModifiedPropertiesWithoutUndo();
         }
+    }
+
+    // TEST (0.17.0): does the Vagrant's turbofan honour thrust vectoring? Pitch only, the Ifrit's numbers. The thrust
+    // line becomes a child of the swivelling transform, so vectoring and the hover swivel do not overwrite each other.
+    // tools/probe logs the child's angle.
+    private static void AddVectoring(Transform aircraft)
+    {
+        var parts = aircraft.GetComponentsInChildren<Component>(true).Where(c => c != null).ToArray();
+        var engine = new SerializedObject(parts.Single(c => new SerializedObject(c).FindProperty("thrustVectoringMaxAirspeed") != null
+            && new SerializedObject(c).FindProperty("staticThrust") != null));
+        var main = new SerializedObject(parts.Single(c => c.name.StartsWith("nozzle_main") && new SerializedObject(c).FindProperty("thrustProportion") != null));
+        var line = (Transform)main.FindProperty("thrustTransform").objectReferenceValue;
+
+        var tip = new GameObject("vagabondVector").transform;
+        tip.SetParent(line, false);
+        main.FindProperty("thrustTransform").objectReferenceValue = tip;
+        main.ApplyModifiedPropertiesWithoutUndo();
+
+        engine.FindProperty("thrustVectoring").vector3Value = new Vector3(15f, 0f, 0f);
+        engine.FindProperty("thrustVectoringGain").vector3Value = new Vector3(2f, 0f, 0f);
+        engine.FindProperty("thrustVectoringMaxAirspeed").floatValue = 250f;
+        var turned = engine.FindProperty("vectoringTransforms");
+        turned.arraySize = 1;
+        turned.GetArrayElementAtIndex(0).objectReferenceValue = tip;
+        engine.ApplyModifiedPropertiesWithoutUndo();
+        Debug.Log($"VAGABOND vectoring: {tip.name} under {line.name}");
     }
 
     // An afterburner is lit by a turbojet's nozzle, and the Vagrant has a turbofan, which its hover jets need. So a

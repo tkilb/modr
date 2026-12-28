@@ -4,7 +4,7 @@ _fixed = [(o.name, tree(o, o.matrix_world.copy())) for o in scene.collection.obj
 def _hit(a, b, q): _main_hits.setdefault((a, b), []).append(round(100*q, 1))
 # parts of one leg that are joined, so they touch by design
 JOINED = {frozenset(p) for p in (("leg", "strut"), ("strut", "wheel"), ("leg", "link_up"), ("strut", "link_low"), ("link_up", "link_low"),
-                                 ("ram_cyl", "ram_rod"), ("ram_rod", "leg"))}
+                                 ("ram_cyl", "ram_rod"), ("ram_rod", "leg"), ("ram_cyl", "ram_mount"))}
 def _verts(o): m = o.matrix_world; return [m @ o.data.vertices[i].co for i in {i for p in o.data.polygons for i in p.vertices}]      # the body has thousands of loose points
 def _gap(a, ta, b, tb): return 0.0 if ta.overlap(tb) else min(min(tb.find_nearest(v)[3] for v in _verts(a)), min(ta.find_nearest(v)[3] for v in _verts(b)))
 for k in range(201):
@@ -24,7 +24,7 @@ for k in range(201):
         for i, a in enumerate(g):
             for b in g[i+1:]:
                 if ts[a].overlap(ts[b]): _hit(a, b, q)
-    if k % 10 == 0:                                          # nearest approach, right side, corner points against faces
+    if k % 10 == 0 or 12 < k < 17:                           # (the wing door's edge passes the post at 7 %) nearest approach, right side, corner points against faces
         for a in ("main_wheel1", "main_leg1", "main_strut1", "main_ram_cyl1", "well_door_side1"):
             o = bpy.data.objects[a]; ta = tree(o, o.matrix_world.copy())
             for b in [n for n in ("body", wings[0].name, "well_door1", "well_door_side1") if n != a]:
