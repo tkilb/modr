@@ -26,6 +26,13 @@ Futuristic VTOL. The owner does not use Blender: all modelling is scripted, revi
   lower panel is fixed to the leg, as on the F-22, with a small body door left open for the strut arm
   (`tools/gear_legpanel_mockup.py`; owner: "much better"); wheels are the game's own, FS-12 Revoker mains at
   about 87% and A-19 Brawler nose at about 77%. Not checked in game: door order, strut extension in flight.
+- Nose gear look (owner, 2026-12-27: "perfect"): trimmed B in `tools/nose_gear_tough_mockup.py`: heavy fork, 56 x 18 cm
+  tyre, mud guard, one drag brace, leg slimmer than the mains, nose doors 115 degrees (up from 98).
+  Rough roads, not bare ground; never beefier than the mains. Built in the model (nose wheel at 85%), not in game. Nose spring x1.3 and damper x1.6 are in
+  `unity/Editor/VagabondMod.cs`, not compiled or flown.
+- Gear retraction motion approved (owner, 2026-12-27). Built in the model, not in game: mains, nose, wells and doors;
+  clip check 0 hits. Open defects and render paths are at the top of `PLAN.md`.
+- Main gear reshaped (owner, 2026-12-28): body-hinged side fold, see the top of `PLAN.md`. Replaces the gear details above.
 
 Dropped: an original low-poly shape, the Vagrant airframe with added details, Vagrant nozzles, Vortex tail fins.
 
@@ -70,7 +77,7 @@ a side, so the flat strip beside the hinges is gone; the trough carries on aft a
 doors' hinge edges have not moved. Vent doors redrawn: front ends parallel to the wing's leading edge, aft ends to its trailing edge; the innermost
 one opens 78 degrees on a hinge 10 mm lower (`src/vents.py`). The rear bay's centre seam opens by up to 3.3 mm more a side at its aft
 end, or the doors would cut each other. Open bay doors clear the ground by 18 cm (17 cm in the wire tool); open vent doors touch at 11.9
-degrees nose up. Clip check 0 hits. Landing gear and tiles unchanged. Model only, not in game. Image: `out/mockup/v83_belly.png`.
+degrees nose up. Clip check 0 hits. Landing gear and tiles unchanged. Model only, not in game. Image: `out/mockup/belly/v83_belly.png`.
 v82 (2026-12-27): belly A2 built (`sculpt()` and `BULGE` in `src/build.py`, before the openings are cut, so doors, seals and
 bay walls follow). Centre line up 4.5 cm, a crease along each door down 5 cm, fading out over the nose doors and the rear bay's
 aft end; hinge edges, trunks, side bays and vents unchanged. Open bay doors clear the ground by 18 cm. Door backs lean
@@ -122,7 +129,7 @@ v37 (not committed): the lift fan duct's top rim showed through the deck beside 
 
 v36 (not committed, awaiting the owner's verdict): the lift fan doors (top and belly) and the side weapon bay doors have saw-tooth ends at 30 degrees (owner asked). The fan doors' ends both point forwards, because the front weapon bay is right behind them. Clip check: 0 hits.
 
-v35 (not committed, awaiting the owner's verdict): six louvre vanes across the bottom of the lift fan duct, after the F-35B's vane box. They hang straight for lift; `pose(..., rev=1)` swings their lower edges 20 degrees forward to go backwards. The duct now reaches down to z -1.0 to carry their pivot pins. Clip check over the vane swing: 0 hits. Nothing drives `rev` in game yet. Side section of both positions: `out/mockup/fan_vanes.png` (not in git).
+v35 (not committed, awaiting the owner's verdict): six louvre vanes across the bottom of the lift fan duct, after the F-35B's vane box. They hang straight for lift; `pose(..., rev=1)` swings their lower edges 20 degrees forward to go backwards. The duct now reaches down to z -1.0 to carry their pivot pins. Clip check over the vane swing: 0 hits. Nothing drives `rev` in game yet. Side section of both positions: `out/mockup/wing-intakes/fan_vanes.png` (not in git).
 
 v34 (not committed, awaiting the owner's verdict): gear door ends point outwards at about 30 degrees, as on the Ifrit (the owner tried square and chose to keep teeth). The main door's inboard edge is straight, with one angled cut at the front, clear of the intake fairing. Both wells are tighter to the gear. The nose has one long door a side, open while the gear is down (owner: wants long doors; rejected the split pair and sliding doors as fake). The nose belly now stays level past the gear and rises to the tip in a near-straight line, after the F-35 (owner asked; shaped from memory of its profile, not traced; awaiting verdict). The belly line has its own curve (`BELLY` in build.py) after the owner spotted a wave: level from the nose gear aft, then one rise. All doors are 25 mm thick with bevelled inner rims. The main doors now start shutting at 93% of gear travel. The clip check now also sweeps the nose gear: 0 hits. The rear weapon bay's ends point outwards at the same angle (owner asked); the front bay's back edge runs parallel to it, its front end unchanged.
 Open: the owner still sees a slight curve in the belly after the `BELLY` change (2026-12-24). Not yet located: the centre line is now monotone, so check the off-centre lower facet (0.72 of half width, depth from the same spline), the body's aft stations and the intake fairing's lower edge.

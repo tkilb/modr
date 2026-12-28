@@ -11,7 +11,7 @@ for m in (SKIN, TRIM, METAL):
         if l.to_socket.name == "Roughness": m.node_tree.links.remove(l)
 INSIDE = mat("inside", (0.02, 0.022, 0.027), 0.4, 0.65); INSIDE.diffuse_color = (.02, .022, .027, 1)   # dark in the solid view too
 
-# only the lift fan blades come from the Vortex; the landing gear is the Vagrant's
+# only the lift fan blades come from the Vortex; the landing gear is our own, with wheels from the Revoker and the Brawler
 def stock(key): return pickle.load(open(os.path.join(ROOT, "stock", key + ".pkl"), "rb"))
 core = {}
 for p in stock("smallfighter1"):
@@ -418,13 +418,18 @@ bm = bmesh.new(); bm.from_mesh(body.data); _open = sum(1 for e in bm.edges if e.
 sculpt()
 
 # openings cut from the body skin
-def cut(planes, inside, keep_as=None, obj=None, dist=0):     # dist: a point this close to a plane counts as on it
+def cut(planes, inside, keep_as=None, obj=None, dist=0, near=None):     # near: a box (x0, x1, y0, y1); only faces reaching into it are split. dist: a point this close to a plane counts as on it
     obj = obj or body
     bm = bmesh.new(); bm.from_mesh(obj.data)
     was = bm.edges.layers.int.new("was")
     for e in bm.edges: e[was] = 1
     for co, no in planes:
-        bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], dist=dist, plane_co=co, plane_no=no)
+        geom = bm.verts[:]+bm.edges[:]+bm.faces[:]
+        if near:
+            reach_ = lambda f, i, a, b: max(v.co[i] for v in f.verts) > a and min(v.co[i] for v in f.verts) < b
+            fs = [f for f in bm.faces if reach_(f, 0, *near[:2]) and reach_(f, 1, *near[2:])]
+            geom = list({e for f in fs for q in (f.verts, f.edges) for e in q}) + fs
+        bmesh.ops.bisect_plane(bm, geom=geom, dist=dist, plane_co=co, plane_no=no)
     bm.faces.ensure_lookup_table()
     sel = [f for f in bm.faces if inside(f.calc_center_median())]
     part = None
@@ -601,27 +606,11 @@ for s_ in (1, -1):
             rings.append([(s_*u - w, y + d, top), (s_*u + w, y + d, top), (s_*u + w, y + d, low), (s_*u - w, y + d, low)])
         grid(f"pylon_{tag}{s_}", rings, TRIM)
         rack(f"store_{tag}{s_}", key, (s_*u, y, low))
-# main wheel wells in the wing roots: one door each, hinged on its outboard edge, open while the gear is down
-well_doors = []
+well_doors = []                                           # the nose gear's; the main ones are in main_wells.py
 TOOTH = math.tan(math.radians(30))                       # door ends point outwards at about the Ifrit's angle
-WX0, WX1, WY0, WY1 = 1.22, 1.975, -5.65, -3.40
-for i, s_ in enumerate((1, -1)):
-    x0, x1 = sorted((s_*WX0, s_*WX1))
-    tip = TOOTH * (WX1-WX0)/2                                   # the corners stay at WY0 and WY1: the gear needs that much
-    (pa, fa), (pb, fb) = chevron(s_*WX0, s_*WX1, WY0, -tip), chevron(s_*WX0, s_*WX1, WY1, tip)
-    box_planes = [((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0))] + pa + pb
-    within = lambda c: x0 < c.x < x1 and fa(c.x) < c.y < fb(c.x)
-    top = tree(body)
-    d = cut(box_planes, lambda c: within(c) and c.z < -0.14, f"well_door{s_}")
-    def ceil(p): return Vector((p.x, p.y, max(p.z, top.ray_cast(Vector((p.x, p.y, 3)), Vector((0, 0, -1)))[0].z - 0.015)))
-    walls(f"fan_duct_bay_well{s_}", d, ceil, lambda a, b: False, WELL)
-    mesh(f"fan_duct_bay_wellroof{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], WELL)
-    for k, yy in enumerate((-5.25, -4.55)):                     # roof ribs, clear of the folded wheel
-        line = [ceil(Vector((s_*(WX0 + .03 + (WX1-WX0-.06)*j/8), yy, -9))) for j in range(9)]
-        grid(f"fan_duct_bay_wellrib{s_}_{k}", [[(p.x, p.y-.015, p.z-.001), (p.x, p.y+.015, p.z-.001), (p.x, p.y+.015, p.z-.022), (p.x, p.y-.015, p.z-.022)] for p in line], WELL, sharp=25)
-    hinge = hinge_line(d, [v.co.copy() for v in d.data.vertices if abs(v.co.x - s_*WX1) < 1e-3])
-    hinge += Vector((s_*.014, 0, .040)); TILT[d.name] = Vector((0, 1, 0))     # level and high: the folding wheel only just passes the open door
-    well_doors.append((d, hinge, -s_*104))
+exec(open(os.path.join(SRC, "main_wells.py")).read())
+exec(open(os.path.join(SRC, "main_legs.py")).read())
+exec(open(os.path.join(SRC, "nose_leg.py")).read())
 
 # nose gear well: one long door a side, hinged on its outer edge, open while the gear is down
 NW, NY0, NY1, NCEIL = .21, 3.174, 4.76, -.16
@@ -639,7 +628,7 @@ for s_ in (1, -1):
         walls(f"fan_duct_bay_wellnose{part}{s_}", d, ceil, inner, WELL)
         mesh(f"fan_duct_bay_wellnoseroof{part}{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], WELL)
         hinge = hinge_line(d, [v.co.copy() for v in d.data.vertices if abs(v.co.x - s_*NW) < 1e-3])
-        well_doors.append((d, hinge, -s_*98))
+        well_doors.append((d, hinge, -s_*115))          # wide, so the wheel can steer
     for k, yy in enumerate((3.5, 4.1, 4.65)):
         grid(f"fan_duct_bay_wellnoserib{s_}_{k}", [[(x, yy-.015, NCEIL-.001), (x, yy+.015, NCEIL-.001), (x, yy+.015, NCEIL-.025), (x, yy-.015, NCEIL-.025)] for x in (s_*.005, s_*(NW-.02))], WELL, sharp=25)
 
@@ -707,7 +696,7 @@ def strip(rows, runs):                                   # closed box sections a
         ends[a] = ends.get(a, 0) + 1; ends[b] = ends.get(b, 0) + 1
         f += [(at[a] + k, at[a] + (k+1) % 4, at[b] + (k+1) % 4, at[b] + k) for k in range(4)]
     return v, f + [tuple(at[i] + k for k in range(4)) for i, n in ends.items() if n == 1]
-def fit_door(o, inward, T, seam=None, cover=False, wide=.03, clear=.004, hinge=None, reach=None, tilt=0):   # clear: from the door's back to the strip behind the seam
+def fit_door(o, inward, T, seam=None, cover=False, wide=.03, clear=.004, hinge=None, reach=None, tilt=0, under=0):   # under: how far the seal reaches out behind the frame. clear: from the door's back to the strip behind the seam
     bm, edges, co, out, way, each_, mitre = rim(o, inward); lean, half, trim = {}, .007, {}
     if hinge:                                             # belly doors rise towards their seam, so the back edge there would swing across the
         a, ax = hinge, TILT[o.name]                       # centre line as they start to open: it leans back by that much. Seals and strip go
@@ -726,7 +715,7 @@ def fit_door(o, inward, T, seam=None, cover=False, wide=.03, clear=.004, hinge=N
         for i, j in ((a, b), (b, a)):
             if i in along:
                 d = (co[j] - co[i]).normalized(); along[i] = d / max(.25, d.dot(along[i]))
-    rows = {i: [co[i] - out[i]*z + along[i]*w for w, z in ((0, T + .004), (wide, T + .004), (wide, T + .008), (0, T + .008))] for i in used}
+    rows = {i: [co[i] - out[i]*z + along[i]*w for w, z in ((-under, T + .004), (wide, T + .004), (wide, T + .008), (-under, T + .008))] for i in used}
     if hinge:                                             # a seal beside a crease would cut its corner: lift it to follow the door's back
         skin_ = BVHTree.FromBMesh(bm)
         for i, r in rows.items():
@@ -754,6 +743,11 @@ def fit_door(o, inward, T, seam=None, cover=False, wide=.03, clear=.004, hinge=N
         v, f = strip(cut_, [(k, k + 1) for k in range(len(cut_) - 1)]); bm = bmesh.new(); bm.from_mesh(o.data); q = [bm.verts.new(p) for p in v]
         fs = [bm.faces.new([q[i] for i in g]) for g in f]; bmesh.ops.recalc_face_normals(bm, faces=fs)
         for g in fs: g.material_index = len(o.data.materials) - 1
+        if "nose" in o.name:                              # a web joins the strip to its own door's back, so they are one piece
+            v, f = strip({k: [c - n*z + w*x for x, z in ((half - .004, T - .004), (half, T - .004), (half, lift + .002), (half - .004, lift + .002))]
+                          for k, (y, h) in enumerate(ys[1:-1]) for c, n, w in [at(y)]}, [(k, k + 1) for k in range(len(ys) - 3)])
+            q = [bm.verts.new(p) for p in v]; fs = [bm.faces.new([q[i] for i in g]) for g in f]; bmesh.ops.recalc_face_normals(bm, faces=fs)
+            for g in fs: g.material_index = len(o.data.materials) - 1
         bm.to_mesh(o.data); bm.free()
 up, down = lambda c: Vector((0, 0, 1)), lambda c: Vector((0, 0, -1))      # inwards, for belly and deck doors
 centre_line = lambda p: abs(p.x) < 1e-3
@@ -765,6 +759,9 @@ fit_door(top_door, down, DOOR_T)
 for o in (door_L, door_R): fit_door(o, up, DOOR_T, centre_line, o is door_R, hinge=hinge_R if o is door_R else hinge_L)
 # the nose doors are narrow, so they roll the most: their strip sits higher and its free edge tips up, or it bites the other door
 for o, h_, _ in well_doors: fit_door(o, up, DOOR_T, centre_line if "nose" in o.name else None, o.name == "well_door_nose1", wide=.012, clear=.018 if "nose" in o.name else .004, hinge=h_ if "nose" in o.name else None, reach=.0195, tilt=.3)
+for o, _, _, kind in main_doors:
+    fit_door(o, up, DOOR_T, on_main_seam, wide=.012, under=.006)
+    if kind == "side": corner_strip(o, DOOR_T)
 for o, h_, _ in bay_doors:
     if "side" in o.name: fit_door(o, lambda c: axis_point(c) - c, DOOR_T, lambda p: abs(p.z - zm) < 1e-3, "low" in o.name)
     else: fit_door(o, up, DOOR_T, centre_line, o.name.endswith("t1") or o.name.endswith("r1"), hinge=h_, **(dict(clear=.014, reach=.021, tilt=.3) if "rear" in o.name else {}))     # the rear pair rolls more
@@ -795,9 +792,9 @@ for line in [[(x, S(y)) for x, y in l] for l in body_lines] + wing_lines:
     decal(line, LINE)
 
 def pose(h, bays=0, gear=0, rev=0, tv=(0, 0), pinch=0, roll=0):     # tv: each engine's vectoring, degrees of exhaust down (right, left)
-    gear_pose(gear)
+    nose_leg_pose(gear); main_doors_pose(gear); main_legs_pose(gear)
     for o, pivot in vanes: o.matrix_world = about(pivot, Vector((1, 0, 0)), REVERSE*rev)
-    shut = min(1.0, max(0.0, (gear - 0.93)/0.07))             # the wheel door closes once the leg is nearly up
+    shut = main_step(gear, "doors shut")                      # the nose doors close once the leg is up
     for d, hinge, turn in well_doors:
         d.matrix_world = about(hinge, TILT.get(d.name, Vector((0, 1, 0))), turn*(1 - shut))
     for d, hinge, turn in bay_doors: d.matrix_world = about(hinge, TILT[d.name], turn*bays)
@@ -899,7 +896,7 @@ for k in range(21):                                   # the fan's and the vents'
             if t.overlap(b): print("CLIP seal", o.name, "vs", name, "at %", k*5)
 for k in range(11):                                   # bay doors and stores, including against the gear
     pose(0, k/10); bpy.context.view_layer.update()
-    gear = {n: tree(core[n]) for n in GEAR}
+    gear = {n: tree(core[n], core[n].matrix_world.copy()) for n in GEAR}
     for o in [d for d, _, _ in bay_doors]:
         t = tree(o, o.matrix_world.copy())
         for name, b in list(gear.items()) + [(m.name, tree(m)) for m in missiles] + list(static.items()) + seals:
@@ -955,13 +952,15 @@ for (a, b), v in hits.items():
     if a.startswith(("well_door", "fan_duct_bay_well")): print("CLIP", a, "vs", b, "at %", v)
 pairs = [(door_R, door_L)] + [tuple(bpy.data.objects[n + g] for g in ("1", "-1")) for n in ("bay_door_front", "bay_door_rear", "well_door_nose")]
 for k in range(101):                                  # each pair of belly doors against each other as it opens, finely at the start
-    t_ = (k/100)**2; pose(t_, t_, 1 - .07*t_); bpy.context.view_layer.update(); check(round(t_*100, 2), pairs)
+    t_ = (k/100)**2; pose(t_, t_, 1 - .23*t_); bpy.context.view_layer.update(); check(round(t_*100, 2), pairs)
 for a, b in pairs:
     if (a.name, b.name) in hits: print("CLIP", a.name, "vs", b.name, "at %", hits[a.name, b.name])
 pose(0, 1); bpy.context.view_layer.update(); belly_open = [d for d, *_ in bay_doors if "side" not in d.name]
 print("STORE open belly bay doors %.3f m above the ground" % (min((d.matrix_world @ v.co).z for d in belly_open for v in d.data.vertices) - GROUND))
 pose(0); bpy.context.view_layer.update(); _t = [tree(d, d.matrix_world.copy()) for d in belly_open]
 print("STORE nearest belly missile to a shut door %.3f m" % min(t.find_nearest(v.co)[3] for m in missiles if m.name.startswith(("missile_front", "missile_rear")) for v in m.data.vertices for t in _t))
+exec(open(os.path.join(SRC, "main_wells_check.py")).read())
+exec(open(os.path.join(SRC, "nose_check.py")).read())
 print("CLIP hits:", len(hits))
 
 exec(open(os.path.join(SRC, "gear_fit.py")).read())

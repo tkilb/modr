@@ -47,7 +47,7 @@ Wires: `out/mockup/rear_{all,today,a,b,c}.png` from `tools/rear_mockup.py`. The 
 - Order: doors and vanes, then the duct is blocked, then the paddles shut and the vents light up.
 
 ## Picked (owner, 2026-12-26): N1, beak and blocker, and the wing roll vents
-- Wires: `out/mockup/rear_n1.png` and `out/mockup/rear_wing.png`; the sizes are in `tools/rear_mockup2.py`.
+- Wires: `out/mockup/rear-nozzles/rear_n1.png` and `out/mockup/rear-nozzles/rear_wing.png`; the sizes are in `tools/rear_mockup2.py`.
 - Built in the model as v80 (2026-12-27): `src/vents.py`, posed from `pose()` in `src/build.py`. Clip check 0 hits.
 - Order on the way to the hover (fraction of the VTOL swing): doors and vanes 0 to .4, ramp and wing slats .35 to .7, paddles .65 to 1.
 - v81 (2026-12-27), doors redone: the owner picked four narrow doors per engine (`rear_doors.png`, 1) and heat tiles (`rear_texture.png`, A).

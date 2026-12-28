@@ -1,5 +1,83 @@
 # Plan: finish the outer shell (2026-12-25)
 
+## Side-fold reshape, in parts (owner approved 2026-12-28: "I like it!!"; resume from the first unticked box)
+**Parked 2026-12-28.** Next: part 2. The main legs in `src/main_legs.py` are stand-in bars; nose spring change is uncompiled.
+Design: `tools/gear_side_mockup.py`, images `out/mockup/gear/side_*`. It replaces the main gear below (nose unchanged).
+Rules: body-hinged, folds outward, today's belly, max 2 flaps per gear, no fixed plate or slots, mains beefier than nose.
+- [x] 1. Doorways, side door and wing door, wells (incl. wing joint inner end caps)
+- [ ] 2. Braced arm, post, ram, links, wheel; slimmer post collar (tyre gap 6 mm at hard squeeze, want 10+) and longer
+      strut overlap (13 cm now)
+- [ ] 3. Full build, clip, hole and fold checks on both sides, renders
+
+Notes:
+- Part 1 done (2026-12-28): full `./build.sh` gives CLIP hits 0 over the whole motion, both sides, also with the bay doors opening past the
+  lowered gear; folded gear 0 points outside. These checks used the stand-in legs below, so parts 2 and 3 must run them again.
+- `src/main_wells.py`: creases found on the uncut skin, outlines `SIDE_PLAN` / `WING_PLAN`, wells, wing joint end caps, timeline `MAIN_SEQ`
+  ("doors shut" is the nose gear's, unchanged). Doors: `well_door_side1/-1` (155 degrees) and `well_door1/-1` (wing door, 100 degrees).
+  `well_door_small*` and `well_door_leg*` are gone.
+- `corner_strip` puts a folded strip on the side door's back, behind the seam on the crease (a flat strip left it open). `fit_door` has a new
+  option `under`: these doors' seals reach 6 mm out behind the frame. `fan_duct_bay_welledge*` is the wells' dark lip.
+- `src/main_legs.py` is a STAND-IN: plain bars with the mockup's sizes and motion. Part 2 replaces the shapes. `src/nose_leg.py` uses its
+  helpers (`solid_tube`, `bar`, `aim`, `X_`, `Y_`, `Z_`, `RUBBER`): keep them.
+- Open, for part 3: thin sight lines past the shut doors (build line `GEAR main wells seen past the shut doors`, 5 mm rays, light well or gear
+  seen): per side about 27 cm2 from 45 degrees outboard, 14 from the rear, 6 from the front, 2 from below and from 20 degrees. Likely the 3 mm gap at the side
+  door's lower edge, where the view passes over the 12 mm seal (not traced). Try `wide=.020`; the corner strip's .015 end margin must then grow too.
+- Tightest: side door to body 3 mm (its own frame gap), door to door 5 mm shut, tyre to body 20 mm at 75 %.
+- The previous outward gear (its blend and `main_*.py`) is saved in `out/old_gear/` (not in git). The mockup script only runs on that blend.
+- Not done: the final renders have not been viewed, only close-ups of the right side.
+
+## Gear build, in parts (owner approved 2026-12-27; resume from the first unticked box)
+Approved: retraction motion in `tools/gear_retract_mockup.py` (incl. the 3 cm panel corner move and the higher main ram
+mount) and nose "trimmed B" in `tools/nose_gear_tough_mockup.py` (doors 115 degrees). Model only; Unity comes later.
+One part at a time. Save to disk as you go and keep the notes below current, so a fresh agent can carry on.
+- [x] 1. Main wheel wells and doors in `src/`
+- [x] 2. Main legs, fixed leg panel, rams and wheels
+- [x] 3. Nose leg (trimmed B) and nose doors
+- [x] 4. Full build, clip and fold checks, gear up/down renders
+
+Notes:
+- Part 1 done (2026-12-27): full `./build.sh` gives CLIP hits 0. `src/main_wells.py` cuts the wells and doors and holds the timeline
+  (`MAIN_SEQ`, `main_step(q, name)`); `src/main_wells_check.py` holds the clip checks. `pose(gear=q)` drives the doors.
+- The leg panel is `well_door_leg1/-1` (list `main_panels`), cut shut.
+- Part 2 done (2026-12-27): full `./build.sh` gives CLIP hits 0 and nothing outside the skin when folded. `src/main_legs.py` builds the legs, rams,
+  panel brackets and the real Revoker wheels (`stock/fighter1.pkl`, 87 %); `pose(gear=q)` moves them and the panel. The stock main legs are gone.
+  `src/main_wells_check.py` and the `GEAR` loops in `build.py` check the real parts. The two panel brackets sit .18 and .30 m down the strut, not .09
+  and .27 as in the wires (the upper foot poked through the panel). The panel's inner front corner is cut back 12 mm (its thickness caught the skin).
+- `drop_spikes` in `main_wells.py` removes faces' zero-width spikes near the wells. Possibly the dark slivers below; not looked at since.
+- Part 3 done (2026-12-27): full `./build.sh` gives CLIP hits 0 over the whole motion and nothing outside the skin when folded. `src/nose_leg.py` builds the nose leg (parts `nose_*`), `nose_leg_pose(q, ext, steer)` moves it on the main legs'
+  timeline, `src/nose_check.py` checks it. Doors open 115 degrees and shut over 77 to 100 %. The stock nose leg is gone; `src/gear.py` only sets up lists.
+- The wheel is the real Brawler one at 85 %: `stock/brawler.pkl` (not in git), made from `out/gear_survey/CAS1.pkl` because the game was not at
+  the default path. `tools/extract.py` can also make it from the game, not tested; it now skips files already in `stock/`.
+- Added to the mockup's leg: the hinge and the brace's fixed shaft run out to 8 mm from the well walls, so they do not float; the brace lug is a fork.
+- Open, for the owner: steering. The mud guard's top corner meets the right-hand door's seam strip once the strut is squashed: free to 60 degrees or more
+  standing, 44 at 2 cm of squash, 34 at 4 cm, 26 at 8 cm. The build prints this as `GEAR nose steering`; it is not counted as a CLIP.
+- The nose mockup scripts no longer run on a newly built `out/vagabond.blend` (they need the stock legs).
+- With `gear=0` the legs hang 12 cm longer (in the air), so the tyres are 12 cm below `GROUND`; `main_legs_pose(0, ext=0)` stands them on it.
+- Open, cosmetic: a few small dark slivers on the skin near the wells, at about (1.25, -4.18), (1.25, -2.91) and on the big door near x 2.2. Cause not
+  found; not checked whether they were there before. No strip hides the two seams beside the leg panel (6 mm gaps).
+- The big door is cut from the body and the wing (joint at x 2.2) and welded. Both skins' end caps are removed across the well.
+- A full build takes about 3 minutes: run it in the background.
+- After part 2: panel-to-body gap is only 1 mm with gear down; final gear-down and gear-up renders not yet viewed.
+- Part 4 done (2026-12-27): full `./build.sh` gives CLIP hits 0, main and nose folded 0 points outside. Renders: `out/mockup/p4_*.png`
+  (standing, hanging, up; below, front, side, three-quarter, close-ups). The 1 mm panel-to-body gap does not show in them.
+- Part 4 defects fixed (2026-12-28): full `./build.sh` gives CLIP hits 0, both gear checks 0 hits, nothing outside the skin folded.
+  - Bracket feet sit inside the sloping panel (`src/main_legs.py`). `src/main_wells_check.py` now checks bracket against its panel's
+    outer face (old geometry: 47 points proud per side; now 0).
+  - Well floor sliver: the end walls of `fan_duct_bay_well` are sampled finely (`src/main_wells.py`). Gone in the close-up; two floor
+    spots, near (1.18, -4.16) and (1.23, -2.89), are still within 1 mm of the skin and were not seen.
+  - Nose door strip: a web joins it to `well_door_nose1` (`fit_door` in `src/build.py`). The other nose door has no strip.
+- Open: a thin slit through the big main door `well_door1` at about (2.198, -3.41 to -3.34), a small dark tick in `p4_close_up_main.png`.
+  Cause: in the body/wing weld (`main_wells.py`) the body half has a point on the x 2.2 joint, (2.2, -3.348), that the wing half's edge
+  lacks, so `rim` treats it as an edge and pulls it in 3 mm. Likely fix: split the wing half's edge there before `remove_doubles`.
+  Not tried; the left door was not checked.
+- `out/mockup/p4_*.png`: only the main close-ups, `close_nose_front`, `close_up_main` and `close_up_main_low` were redrawn since the fixes.
+
+- Waiting on the owner (2026-12-28): at most 2 flaps per gear. Wires and solid views in `out/mockup/wires_2flap_*.png`
+  (`tools/gear_2flap_mockup.py`, run on `out/vagabond.blend`): A = small door fixed shut with strut slots; B = A plus the
+  leg panel's bent top (x 1.11 to 1.205) fixed too. `src/` is unchanged for this; the `well_door1` slit is not fixed yet.
+- 2026-12-28: the owner cancelled option A (and B): the gear is to be reshaped instead. The slot work was taken out of `src/` again.
+  The `well_door1` slit above is fixed (`main_wells.py` splits the edge on the x 2.2 joint before welding, both sides).
+
 ## Landing gear: test in game first, then model (2026-12-26)
 - [ ] Test in game with the Vagrant's gear assets: F-22 style mains (wheels y -3.5, x 2.19, pivot x 1.0, fold out and
       forward), nose gear back to y 3.5 folding forward, weight at y -2.3 (0.12.0:
@@ -8,9 +86,9 @@
 
 ## Todo: a more interesting belly (owner, 2026-12-26)
 **Built in v82 (model only, awaiting the owner's verdict):** option A2, creased twin bulges. The valley is 8.6 cm deep at both
-bays and 5 cm at the lift fan. The door pairs no longer brush at the centre seam. Render: `out/mockup/v82_belly.png` (not in git).
+bays and 5 cm at the lift fan. The door pairs no longer brush at the centre seam. Render: `out/mockup/belly/v82_belly.png` (not in git).
 **v83 (model only, awaiting the owner's verdict):** blend option B2: ridges forking into the vent doors, trunks sloping to one straight
-line a side, trough carried aft and rounded. Valley 11.4 cm at the front bay, 10.5 at the rear, 7.2 at the lift fan. Image: `out/mockup/v83_belly.png`.
+line a side, trough carried aft and rounded. Valley 11.4 cm at the front bay, 10.5 at the rear, 7.2 at the lift fan. Image: `out/mockup/belly/v83_belly.png`.
 Check the model as it stands with `NOW=1 NODRAW=1` and `tools/belly_blend_mockup.py`.
 The bottom is flat and less convincing than it could be. Look at the F-22 and F-35 and mock up in wire first.
 Ideas to try, none agreed:
@@ -135,7 +213,7 @@ For the test flight later:
 - Reverse from the fan alone is estimated at about 40% of the Vagrant's braking.
 
 ### Nose (v53, 2026-12-26)
-Owner approved the wires (`out/mockup/nose.png`): F-35 profile without the chin sensor, same length, canopy, gear and
+Owner approved the wires (`out/mockup/nose-cockpit/nose.png`): F-35 profile without the chin sensor, same length, canopy, gear and
 bays unchanged (`RADOME` in `src/build.py`). v54: tip 14 cm lower and finer, straight top, level chin, from the owner's side photos. v55: nose sections built straight from the table (no ripple), corner chamfer fades in from y 4.0, no shading ridge at y -3. Next, a separate pass with the blending: diverterless F-35 style intake
 (bump, raked mouth on the wing and fin angles, fan hidden). Side bays may move to suit it.
 

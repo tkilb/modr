@@ -224,6 +224,10 @@ public static class VagabondMod
     // thrust (and so upset the hover), everything seen is moved this far forward over them.
     private const float Forward = 1.71f;
 
+    // The nose leg hangs on cockpit_R, so it has no joint of its own to strengthen; only its spring and damper are
+    // firmer than the scaled Vagrant's.
+    private const float NoseSpring = 1.3f, NoseDamper = 1.6f;
+
     // The Vagrant's gear: mains at the model's y -3.5, 2.19 out, folding forward; nose at y 3.5, just ahead of the
     // lift fan, folding forward into its well (tools/gear_f22_mockup.py).
     private static void MoveGear(Transform aircraft)
@@ -249,6 +253,11 @@ public static class VagabondMod
                     target.position += offset;
             fold.floatValue = nose ? -90f : Mathf.Sign(fold.floatValue) * 96f;
             if (!nose) data.FindProperty("hingeFoldMotion").vector3Value = new Vector3(0f, -0.2f, 0f);
+            if (nose)                                                    // tougher for hard VTOL touchdowns
+            {
+                data.FindProperty("springRate").floatValue *= NoseSpring;
+                data.FindProperty("dampingRate").floatValue *= NoseDamper;
+            }
             data.ApplyModifiedPropertiesWithoutUndo();
             moved++;
         }

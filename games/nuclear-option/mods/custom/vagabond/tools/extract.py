@@ -5,7 +5,7 @@ warnings.filterwarnings("ignore")
 UnityPy.config.FALLBACK_UNITY_VERSION = "6000.3.28f1"
 env = UnityPy.load(sys.argv[1] + "/resources.assets")
 # looked up by prefab name: path ids shift when the game updates
-want = {"VTOLTrainer1": "vagrant", "Multirole1": "multirole1", "SmallFighter1": "smallfighter1", "Fighter1": "fighter1", "AAM2": "scythe", "AAM3": "irm_s2",
+want = {"VTOLTrainer1": "vagrant", "Multirole1": "multirole1", "SmallFighter1": "smallfighter1", "Fighter1": "fighter1", "CAS1": "brawler", "AAM2": "scythe", "AAM3": "irm_s2",
         "AAM2_triple_internal": "rack_front", "AAM2_double_internal": "rack_rear",   # Scythe racks: bays
         "AAM2_double": "rack_inner", "AAM2_single": "rack_outer"}                  # and wing pylons
 
@@ -58,6 +58,7 @@ for o in env.objects:
     t = t.read()
     if t.m_Father.path_id: continue                 # prefab roots only
     key = want[g.m_Name]; found.add(g.m_Name)
+    if os.path.exists(f"stock/{key}.pkl"): continue   # delete a file from stock/ to read it afresh
     parts = []; walk(t, np.eye(4), "", parts, root=True)
     pickle.dump(parts, open(f"stock/{key}.pkl", "wb"))
     allv = np.array([p for q in parts for p in q["v"]])

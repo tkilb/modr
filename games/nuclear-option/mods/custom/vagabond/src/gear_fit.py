@@ -10,7 +10,8 @@ for label, names in (("main", MAIN["L"] + MAIN["R"]), ("nose", NOSE)):
     for n in names:
         for v in (core[n].matrix_world @ q.co for q in core[n].data.vertices):
             hi = skin.ray_cast(Vector((v.x, v.y, 3)), Vector((0, 0, -1)))[0]
-            lo = skin.ray_cast(Vector((v.x, v.y, -3)), Vector((0, 0, 1)))[0]
+            los = [skin.ray_cast(Vector((v.x + dx, v.y + dy, -3)), Vector((0, 0, 1)))[0] for dx, dy in ((0, 0), (.012, 0), (-.012, 0), (0, .012), (0, -.012))]
+            lo = min((h for h in los if h), key=lambda h: h.z, default=hi)     # the lowest of five: one ray can slip through the 6 mm seams of a door
             if not hi: outside += 1; continue
             above = max(above, v.z - hi.z); below = max(below, lo.z - v.z)
     print(f"GEAR {label} folded: out above {above:.2f} m, below {below:.2f} m, points outside outline {outside}")
