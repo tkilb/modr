@@ -4,7 +4,7 @@
 - Belly is **B3T** (mock: `tools/belly_smooth_mockup.py`, kind `B3T`). Replaces the locked v83 belly.
 - Gear stands about 10 cm taller.
 - Fix the whole nozzle area: spike, petals, sliver and block where they meet the belly.
-- Main gear doors: **F-22 variant B** (`tools/gear_f22_cutout_mockup.py`), with cut edges lined up with the wing (front edges to the leading-edge angle, rear to the trailing edge, long sides along the airflow) and shut doors flush, hairline gap, no lip. Being built.
+- Main gear doors: **F-22 variant B** (`tools/gear_f22_cutout_mockup.py`), with cut edges lined up with the wing (front edges to the leading-edge angle, rear to the trailing edge, long sides along the airflow) and shut doors flush, hairline gap, no lip. Built (v85).
 - Vents stay; the single swivel nozzle is a parked backup.
 
 ## Open
@@ -26,8 +26,11 @@ Progress is logged below. If a stage is not listed, treat it as unfinished, even
   - 3 clearances: missiles 7.2 cm, vent duct 21 cm. Bay doors turn on straight pins, but the skin edge at the hinges still curves (front 30 mm, rear 16 mm).
   - 4 gear: `GROUND` -2.07; struts draw in 9 cm (main) and 10 cm (nose) to fold. Open bay doors clear the ground by 7.1 cm (v83: 18).
   - 5 lip join smoothed, renders in `out/b3t/`.
-- **Next:** owner looks at `out/b3t/`; owner decides on the hinge edges; Unity gear height (`MoveGear`) not refitted to the taller legs. No half-finished edits.
+- **Next:** owner looks at `out/b3t/` and `out/doorsB/`; owner decides on the hinge edges; Unity gear height (`MoveGear`) not refitted to the taller legs. No half-finished edits.
 - **Main gear doors, F-22 variant B (chunks 1 and 2: outline, wells, clearances), clean build, 0 hits.** `src/main_wells.py`: `FRONT`, `REAR`, `outline()`.
   - Seen from below, front edges run at the wing's leading-edge angle (38 deg), rear edges at the trailing edge's (19 deg), wing-door hinge along the airflow. One point per end on the wing door, so each door stays convex and the plane cuts still work.
   - The mock's points were shallower (8 cm); at the true wing angle the front point reaches 38 cm ahead of the seam, the rear one 17 cm.
   - The wells' end walls follow the outline (`wall_at`). The mock's side/wing door overlap is gone.
+- **Chunk 3, flush fit and sight lines, v85, clean build (0 CLIP, 0 GEAR hits).** Renders in `out/doorsB/`.
+  - Shut doors: 1.5 mm trim each side (was 3; `MAIN_GAP`), door rim level with the skin to within 0.4 mm. The belly-hinge corners lost their wide wedge.
+  - Seen into the shut wells from below: 7.5 / 7.2 cm2 right / left (was 20.8 / 20.0). What is left is mostly the 16 cm gap in the strip behind the seam, where the leg's post passes 2 mm from the wing door.
