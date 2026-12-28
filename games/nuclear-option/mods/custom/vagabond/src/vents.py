@@ -55,7 +55,7 @@ for s_ in (1, -1):
     ramps.append((mesh(f"vent_ramp{s_}", v, f, STEEL, sharp=20), Vector((0, RAMP_AFT, DUCT_LOW))))
     # vanes: bands that follow the skin across, flat in flight with the lower edge folded aft, upright in the hover
     for k in range(5):
-        y = -6.80 - k*.17; room = (VENT_FORE[1] - y - .045)/-VENT_FORE[0]      # clear of the opening's slanted front end
+        y = -6.80 - k*.17; room = (VENT_FORE[1] - y - .075)/-VENT_FORE[0]      # clear of the opening's slanted front end
         xa, xb = max(VX0 + .05, VXM - room), min(VX1 - .05, VXM + room); xs = [xa + i*(xb - xa)/10 for i in range(11)]
         pivot = Vector((0, y, max(max(under_(s_*x, y), under_(s_*x, y - .32)) for x in xs) + .05))
         rings = [[(s_*x, y + dy, under_(s_*x, y) + dz) for dy, dz in ((-.006, .048), (.006, .048), (.006, .155), (-.006, .155))] for x in xs]

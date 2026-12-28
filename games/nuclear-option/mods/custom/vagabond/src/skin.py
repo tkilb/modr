@@ -69,7 +69,7 @@ def old_top(x, y):                                          # the shape so far, 
     return z + (paddle_z(x, False) - z)*k if k else z
 def old_low(x, y):
     z = _up(_bodyT, x, max(y, Y_END + 1e-3)); k = towards_paddle(y)
-    return z + (paddle_z(x, True) - _up(_bodyT, x, Y_END + 1e-3))*k if k else z
+    return z + (paddle_z(x, True) - low_drop(x) - _up(_bodyT, x, Y_END + 1e-3))*k if k else z
 def smax(a, b, r):                                          # the higher of two lines, rounded where they cross
     h = max(0.0, 1 - abs(a - b)/r) if r > 1e-4 else 0.0
     return max(a, b) + h*h*r/4
@@ -165,7 +165,7 @@ def section(y):                                             # right half of one 
     face = [(J[0] + (B[0] - J[0])*i/N_FACE, J[1] + (B[1] - J[1])*i/N_FACE) for i in range(N_FACE + 1)]
     xc, zc = facet_foot(y) if y > FLAT_Y else (.665, belly_z(.665, y))
     facet_ = [(B[0] + (xc - B[0])*i/N_FACET, B[1] + (zc - B[1])*i/N_FACET) for i in range(N_FACET + 1)]
-    if y < -6.9: facet_ = [(x, z + (paddle_z(x, True) - END_B[1] - (paddle_z(.665, True) - END_B[1])*(END_B[0] - x)/(END_B[0] - .665))*towards_paddle(y)) if 0 < i < N_FACET else (x, z) for i, (x, z) in enumerate(facet_)]
+    if y < -6.9: facet_ = [(x, z + (paddle_z(x, True) - low_drop(x) - END_B[1] - (paddle_z(.665, True) - low_drop(.665) - END_B[1])*(END_B[0] - x)/(END_B[0] - .665))*towards_paddle(y)) if 0 < i < N_FACET else (x, z) for i, (x, z) in enumerate(facet_)]
     xs = [xc + (.64 - xc)*i/3 for i in range(1, 4)] + [.64*(1 - i/13) for i in range(1, 14)]
     off = zc - belly_z(xc, y)
     belly = [(xc, zc)] + [(x, belly_z(x, y) + off*max(0.0, (x - .64)/(xc - .64))**2) for x in xs]
@@ -303,7 +303,7 @@ _wall = [HOLE[3] + (HOLE[2] - HOLE[3])*i/6 for i in range(7)]
 TAIL_W, TAIL_TIP, TAIL_EDGE, TAIL_CUT = .150, .065, .005, .85     # half widths before and after the cut corners, half thickness, the cut
 def divider(top, wall, low, n=20):
     zt, zb = top[0][1], low[-1][1]; L = Y_END - FIN_END; rows_ = []
-    rise = (_last[6][-1][1] - sections[ROWS[-2]][6][-1][1])/(ROWS[-2] - ROWS[-1])*L          # the belly's own slope, carried on
+    rise = TAIL_SLOPE*L                                      # the belly's own slope, carried on
     for t in (i/n for i in range(n + 1)):
         zu = zt + (EXIT_Z + TAIL_EDGE - zt)*t**1.6; zd = zb + rise*t + (EXIT_Z - TAIL_EDGE - zb - rise)*t*t
         w = X_IN + (TAIL_W - X_IN)*min(1, t/TAIL_CUT); w += (TAIL_TIP - w)*max(0, (t - TAIL_CUT)/(1 - TAIL_CUT))

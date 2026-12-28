@@ -278,6 +278,8 @@ bay_plane = iron(body, 2, {0: (-.65, .65), 1: (-6.28, 1.66)}, {0: .15, 1: .30}, 
 # its front edge is the body's own cross-section, its aft edge a straight line under the exits
 PANEL_Y, PANEL_TOP = RAMP_Y, EXIT_Z
 BELLY_END = EXIT_Y + .055                                  # just ahead of the lower paddles' swing
+TAIL_SLOPE = .30                                           # how steeply the belly arrives at the nozzles; the hinge blocks carry it on to the paddles
+def low_drop(x): return TAIL_SLOPE*(BELLY_END - HINGE_FACE)*max(0.0, min(1.0, (1.0 - abs(x))/.10))     # so the skin ends this far below the paddles' edge
 # The belly tail is lofted like the top (owner): a rounded hump under each engine and a soft valley between, growing out of
 # the flat bay floor. SECTION is half of it: (x, height above the rise line), mirrored; DIMPLE_* keep their names
 SECTION = [(0, .11), (.25, .065), (.50, -.025), (.68, 0), (.99, 0)]
@@ -321,6 +323,7 @@ def solid(name, x0, x1, back, front):                      # back, front: (y, z 
     v = [(x, y, z) for y, lo, hi in (front, back) for x, z in ((x0, lo), (x1, lo), (x1, hi), (x0, hi))]
     o = mesh(name, v, [(0, 1, 2, 3), (7, 6, 5, 4)] + [(i, i+4, (i+1) % 4 + 4, (i+1) % 4) for i in range(4)], SKIN)
     for q in o.data.polygons: q.use_smooth = False
+LOW_BLOCKS = {}                                            # belly.py builds the lower ones again on the finished skin
 for s_, up, low in zip((1, -1), hoods, keels):
     ends = []
     for o in (up[0], low[0]):
@@ -328,94 +331,25 @@ for s_, up, low in zip((1, -1), hoods, keels):
         ends.append((min(p.x for p in pts), max(p.x for p in pts), min(p.z for p in pts), max(p.z for p in pts)))
     (x0, x1, ua, ub), (_, _, la, lb) = ends
     y0 = HINGE_FACE; ua, lb = max(ua, EXIT_Z + HH + .037), min(lb, EXIT_Z - HH - .037)      # clear of the duct's end
-    lid, sole = tree(up[0]), tree(low[0])
+    lid, sole = tree(up[0]), tree(low[0]); LOW_BLOCKS[s_] = sole, x0, x1, lb
     yb = BELLY_END                                         # where the skin ends: each fairing starts
     def on(t, x, y, d=-1): return t.ray_cast(Vector((x, y, -2*d)), Vector((0, 0, d)))[0].z     # on that edge and ends on
     def over(x): return min(max(x, x0 + .002), x1 - .002)                                      # the paddle's own face,
     def top0(x): return on(lid, over(x), y0 - .004)                                            # so nothing stands proud
     def bot0(x): return on(sole, over(x), y0 - .004, 1)
-    xs = sorted([x0 + i*(x1 - x0)/12 for i in range(13)] + [x for x in DIMPLE_XS if x0 < x < x1])
-    grid(f"lip_hinge_up{s_}", [[(x, y0 + .001, top0(x)), (x, yb, top0(x)), (x, yb, ua), (x, y0 + .001, ua)] for x in xs], SKIN, sharp=20)
-    grid(f"lip_hinge_low{s_}", [[(x, y0 + .001, bot0(x)), (x, BELLY_END, bot0(x)), (x, BELLY_END, lb), (x, y0 + .001, lb)] for x in xs], SKIN, sharp=20)
+    xs = sorted([x0 - .005, x1 + .005] + [x0 + i*(x1 - x0)/12 for i in range(1, 12)] + [x for x in DIMPLE_XS if x0 < x < x1])      # out to the walls beside it: no slot
+    grid(f"lip_hinge_up{s_}", [[(x, y0 - .001, top0(x)), (x, yb, top0(x)), (x, yb, ua), (x, y0 - .001, ua)] for x in xs], SKIN, sharp=20)
+    grid(f"lip_hinge_low{s_}", [[(x, y0 - .001, bot0(x)), (x, BELLY_END, bot0(x) - low_drop(x)), (x, BELLY_END, lb), (x, y0 - .001, lb)] for x in xs], SKIN, sharp=20)
+    for tag, sg, edge0 in (("up", 1, top0), ("low", -1, bot0)):       # a round knuckle about each hinge, inside the paddle while it is straight: no light
+        z0 = EXIT_Z + sg*.17; rings = []                      # shows between block and paddle, and a swung paddle uncovers this, not a hole
+        for x in xs:
+            d = abs(edge0(x) - z0) - .006
+            if d > .10 and x0 + .08 < x < x1 - .08: rings.append([(x, y0 - r*math.sin(math.radians(a)), z0 + sg*r*math.cos(math.radians(a))) for r, way in ((d, 1), (d - .03, -1)) for a in (-8, 0, 8, 16, 24)[::way]])
+        grid(f"lip_knuckle_{tag}{s_}", rings, CMC, sharp=50)
 
 exec(open(os.path.join(SRC, "skin.py")).read())       # one skin from spine to belly, the wings, the intake lips
 
-# The belly (owner, 2026-12-27: option B2, tools/belly_blend_mockup.py): a ridge along each bay door that forks at the bays' joint into the seams of
-# the two inner vent doors, a trough between, and the trunks sloping to one straight line a side. The doors' hinge edges stay. Before the openings are cut.
-RIDGE, HINGE_X, FORK_Y, VENT_Y = .36, .63, -2.35, -6.47          # the ridge, the hinges, where the ridge forks, the vents' front points
-CREST = [(5.2, 0), (3.07, -.045), (1.55, -.065)]              # (y, height against the hinge edge) of the ridge ahead of the fork
-TROUGH = [(4.95, 0), (1.55, .045), (FORK_Y, .055), (-4.43, .062), (VENT_Y, .090), (-7.1, .115), (-7.6, .095), (-8.1, .078)]     # and of the centre line
-VENT_SLOPES = ((.28, .20), (0, 0), (-.26, -.22))              # across the three inner vent doors, from the outside in: at their front points, 1.2 m aft
-TRUNK_FILL, TRUNK_FORE, TRUNK_FULL = .60, 3.05, 1.30           # how much of the step beside the hinges is taken away; it fades in between the two
-ROUND_Y0, ROUND_Y1 = -6.12, -6.62                             # behind the bays the trough's bottom turns round
-BLEND_AFT = (-7.6, -7.93)                                     # and all of it fades out ahead of the nozzles, at one of the skin's own rows
-def keyed(keys, y):                                           # straight lines through (y, value), y falling
-    if y >= keys[0][0]: return keys[0][1]
-    return next((u + (v - u)*(a - y)/(a - b) for (a, u), (b, v) in zip(keys, keys[1:]) if y >= b), keys[-1][1])
-def trunk_x(y): return .70 + .053*(y - VENT_Y)                 # the straight line on the trunk, ending on the vents' corner crease
-def corner_x(y): return FACE_X(y) + CANT(y)*(LOW_Z(y) + .52)     # the body's lower outside corner
-_flat = tree(body)
-def flat_z(x, y): return _flat.ray_cast(Vector((x + 2e-4, y + 1e-4, -3)), Vector((0, 0, 1)))[0].z
-def through(pts, x):
-    (a, u), (b, v) = next((q for q in zip(pts, pts[1:]) if x <= q[1][0]), (pts[-2], pts[-1])); return u + (v - u)*(x - a)/(b - a)
-def belly_vent(y):                                            # heights at x .18, .353, .527 and .70 along the vents
-    t = min(1, max(0, (VENT_Y - y)/1.2)); s2, s1, s0 = (p + (q - p)*t for p, q in VENT_SLOPES); z3 = flat_z(.70, y); z2 = z3 - .173*s2; z1 = z2 - .174*s1
-    return z1 - .173*s0, z1, z2, z3
-VENT_HINGE, VENT_FRONT = flat_z(HINGE_X, VENT_Y), belly_vent(VENT_Y)
-def belly_rails(y):                                           # [(x, z)] aft of the fork, straight between
-    h = flat_z(HINGE_X, y); c = h + keyed(TROUGH, y)
-    if y <= VENT_Y: return [(0, c)] + list(zip((.18, .353, .527, .70), belly_vent(y)))
-    k = (FORK_Y - y)/(FORK_Y - VENT_Y); f, u = CREST[-1][1], keyed(TROUGH, FORK_Y); v0, v1, v2, v3 = (z - VENT_HINGE for z in VENT_FRONT)
-    return [(0, c)] + [(x, h + p + (q - p)*k) for x, p, q in ((.18, u + (f - u)*.5, v0), (RIDGE - .007*k, f, v1), (RIDGE + .167*k + 1e-6, f, v2))] \
-         + [(HINGE_X, h + (v2 + (v3 - v2)*(HINGE_X - .527)/.173)*max(0, (-6.04 - y)/(-6.04 - VENT_Y)))]
-_t0, _t1 = flat_z(trunk_x(1.2), 1.2), flat_z(HINGE_X, 1.2) - CREST[-1][1]/(HINGE_X - RIDGE)*(trunk_x(1.2) - HINGE_X)      # the skin, the ridge's own slope run on
-TRUNK_Z = _t0 - TRUNK_FILL*(_t0 - _t1), flat_z(.70, VENT_Y)     # the line's height at y 1.2 and at the vents
-def belly_z_at(x, y, z):                                      # the new height of a point of the skin at height z
-    x = abs(x)
-    if x <= HINGE_X or y <= VENT_Y and x <= .70:
-        ahead = z + (through([(0, keyed(TROUGH, y)), (RIDGE, keyed(CREST, y)), (HINGE_X, 0)], x) if x <= HINGE_X else 0)
-        if y >= FORK_Y: return ahead
-        r = belly_rails(y); w = through(r, x)
-        if x < .18 and y < ROUND_Y0:                           # flat at the centre line, then down to the first vent door's edge
-            (_, c), (_, e), t = r[0], r[1], x/.18; w += (c + (e - c)*(t*t*(3 - 2*t) + 1.05*t*t*(t - 1)) - w)*ease((ROUND_Y0 - y)/(ROUND_Y0 - ROUND_Y1))
-        w = ahead + (w - ahead)*min(1, (FORK_Y - y)/.5); return z + (w - z)*(1 - min(1, max(0, (BLEND_AFT[0] - y)/(BLEND_AFT[0] - BLEND_AFT[1]))))
-    xc, xl = corner_x(y), trunk_x(y); k = min(1, max(0, (TRUNK_FORE - y)/(TRUNK_FORE - TRUNK_FULL)))
-    if x >= xc or not k: return z
-    if y <= VENT_Y: xl = .70; zl = flat_z(.70, y); k = 1 - ease((VENT_Y - y)/.4); h = zl
-    else: h = belly_rails(y)[-1][1] if y < -6.04 else flat_z(HINGE_X, y); zl = TRUNK_Z[0] + (TRUNK_Z[1] - TRUNK_Z[0])*(1.2 - y)/(1.2 - VENT_Y)
-    return z + k*(through([(HINGE_X if xl > HINGE_X else 0, h), (xl, zl), (xc, flat_z(xc - 2e-3, y))], x) - z)
-def sculpt():
-    aft = BLEND_AFT[1]
-    lines = [((0, 5.2), (0, ROUND_Y0)), ((RIDGE, 5.2), (RIDGE, FORK_Y)), ((RIDGE, FORK_Y), (.353, VENT_Y)), ((RIDGE, FORK_Y), (.527, VENT_Y)), ((trunk_x(TRUNK_FORE), TRUNK_FORE), (.70, VENT_Y)),
-             ((HINGE_X, TRUNK_FORE), (HINGE_X, VENT_Y)), ((.18, FORK_Y), (.18, VENT_Y))] + [((x, VENT_Y), (x, aft)) for x in (.18, .353, .527, .70)]      # the creases
-    extra = [((x, ROUND_Y0), (x, aft)) for x in (.0246, .0738, .123)] + [((-1.4, y), (1.4, y)) for y in (TRUNK_FORE, 1.55, TRUNK_FULL, FORK_Y, FORK_Y - .25, FORK_Y - .5, -4.43, -6.04, ROUND_Y0, VENT_Y)]     # .0246...: halfway between the skin's own points
-    bm = bmesh.new(); bm.from_mesh(body.data); bm.normal_update(); bm.faces.ensure_lookup_table()
-    def low(v): return abs(v.co.x) < 1.5 and -8.05 < v.co.y < 5.25 and v.co.z < -.4 and (h := _flat.ray_cast(Vector((v.co.x, v.co.y, -3)), Vector((0, 0, 1)))[0]) and v.co.z - h.z < .004
-    for (x0, y0), (x1, y1) in lines + extra:
-        d = Vector((x1 - x0, y1 - y0, 0)).normalized(); lo, hi = min(y0, y1), max(y0, y1)
-        for g in ((1, -1) if x0 and x0 > 0 else (1,)):
-            no, co = Vector((d.y, -g*d.x, 0)), Vector((g*x0, y0, 0)); fs = []
-            for f in bm.faces:
-                c = f.calc_center_median()
-                if c.z > -.4 or f.normal.z > -.2 or abs(c.x) > 1.5 or not lo - .01 < c.y < hi + .02: continue
-                q = [(v.co - co).dot(no) for v in f.verts]
-                if min(q) < -1e-4 and max(q) > 1e-4: fs.append(f)
-            bmesh.ops.bisect_plane(bm, geom=fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}), dist=1e-4, plane_co=co, plane_no=no)
-    mine = [v for v in bm.verts if v.co.z < -.4 and low(v)]; moved = [belly_z_at(*v.co) for v in mine]; was = {v: v.co.z for v in mine}
-    for v, z in zip(mine, moved): v.co.z = z
-    bm.normal_update(); mine = set(mine)
-    def on(p, line):                                          # on that crease, either side
-        (x0, y0), (x1, y1) = line; return min(y0, y1) - 2e-3 < p.y < max(y0, y1) + 2e-3 and abs(abs(p.x) - x0 - (x1 - x0)*(p.y - y0)/(y1 - y0)) < 6e-4
-    for e in bm.edges:
-        if len(e.link_faces) != 2 or not all(v in mine for v in e.verts): continue
-        turn = math.degrees(e.calc_face_angle(0))
-        if any(all(on(v.co, l) for v in e.verts) for l in lines): e.smooth = turn < 1.5
-        elif abs(e.verts[0].co.x) + abs(e.verts[1].co.x) < 1e-3 and turn > 16: e.smooth = False                  # the trough's crease dies out as it turns round
-        elif turn < 16 and any(abs(v.co.z - was[v]) > 2e-3 for v in e.verts): e.smooth = True
-    print("MESH belly: open edges", sum(1 for e in bm.edges if e.is_boundary), "before", _open, "| moved %.3f to %.3f m" % (min(v.co.z - was[v] for v in mine), max(v.co.z - was[v] for v in mine)), "| faces", len(bm.faces))
-    bm.to_mesh(body.data); bm.free()
-bm = bmesh.new(); bm.from_mesh(body.data); _open = sum(1 for e in bm.edges if e.is_boundary); bm.free()
-sculpt()
+exec(open(os.path.join(SRC, "belly.py")).read())      # the belly's shape, before the openings are cut
 
 # openings cut from the body skin
 def cut(planes, inside, keep_as=None, obj=None, dist=0, near=None):     # near: a box (x0, x1, y0, y1); only faces reaching into it are split. dist: a point this close to a plane counts as on it
@@ -494,16 +428,16 @@ def belly_door(ends, s_, name):
 door_L = belly_door(FAN_END, -1, "fan_door_L")
 door_R = belly_door(FAN_END, 1, "fan_door_R")
 TILT = {}                                                 # each door's own hinge direction
-def hinge_line(o, pts, inset=.010):                      # along the door's own edge and a little inside it, like an offset hinge: the edge
+def hinge_line(o, pts, inset=.010, level=1):                      # along the door's own edge and a little inside it, like an offset hinge: the edge
     pts = sorted(pts, key=lambda p: p.y); a, b = pts[0], pts[-1]                  # then swings clear of the skin, however the side tapers
-    axis = (b - a).normalized(); mid = sum(pts, Vector())/len(pts)
+    axis = Vector((b.x - a.x, b.y - a.y, (b.z - a.z)*level)).normalized(); mid = sum(pts, Vector())/len(pts)
     way = sum((v.co for v in o.data.vertices), Vector())/len(o.data.vertices) - mid; way -= axis*way.dot(axis)
     way.normalize(); out = axis.cross(way)
     if out.dot(mid - Vector((0, mid.y, -.2))) < 0: out = -out                 # and no deeper than the edge's outermost point: a curved
     TILT[o.name] = axis; return mid + way*inset + out*max((p - mid).dot(out) for p in pts)     # edge then swings into the opening, not the skin
 def edge(o, axis, value):
     pts = [v.co for v in o.data.vertices if abs(v.co[axis]-value) < 0.01]; return sum(pts, Vector()) / len(pts)
-hinge_top = edge(top_door, 1, Y0); hinge_L, hinge_R = (hinge_line(d, [v.co.copy() for v in d.data.vertices if abs(v.co.x - x) < 1e-3], .021) for d, x in ((door_L, -BH), (door_R, BH)))
+hinge_top = edge(top_door, 1, Y0); hinge_L, hinge_R = (hinge_line(d, [v.co.copy() for v in d.data.vertices if abs(v.co.x - x) < 1e-3], .010, .6) for d, x in ((door_L, -BH), (door_R, BH)))
 hinge_top.z = max(v.co.z for v in top_door.data.vertices if abs(v.co.y-Y0) < 0.01) + 0.012
 def wall(z, n=64): return [(0.63*math.cos(2*math.pi*i/n), (Y0+Y1)/2 + 0.70*math.sin(2*math.pi*i/n), z) for i in range(n)]
 over = [tree(body), tree(top_door)]                          # the deck drops towards the sides: the rim stays under it
@@ -756,7 +690,11 @@ for o, z, lean, way_in in ((top_door, -.045, 0, down), (door_L, .045, .014, up),
     def foot(p): return p + Vector((0, 0, z)) - way[min(co, key=lambda i: (co[i] - p).length)]*lean
     walls(f"fan_duct_rim_{o.name}", o, foot, lambda a, b: o is not top_door and centre_line(a) and centre_line(b))
 fit_door(top_door, down, DOOR_T)
-for o in (door_L, door_R): fit_door(o, up, DOOR_T, centre_line, o is door_R, hinge=hinge_R if o is door_R else hinge_L)
+for o in (door_L, door_R):
+    fit_door(o, up, DOOR_T, centre_line, o is door_R, hinge=hinge_R if o is door_R else hinge_L, under=.010)
+    for v in o.data.vertices:                                # the belly slopes along their hinges, so the aft corner is 4 mm shorter, or it catches the frame
+        x, y, _ = v.co
+        if abs(x) > .45 and y < FAN_END[0][2] + (BH - abs(x))*.54 + .05: v.co.y += .004*min(1, (abs(x) - .45)/.10)
 # the nose doors are narrow, so they roll the most: their strip sits higher and its free edge tips up, or it bites the other door
 for o, h_, _ in well_doors: fit_door(o, up, DOOR_T, centre_line if "nose" in o.name else None, o.name == "well_door_nose1", wide=.012, clear=.018 if "nose" in o.name else .004, hinge=h_ if "nose" in o.name else None, reach=.0195, tilt=.3)
 for o, _, _, kind in main_doors:
@@ -782,6 +720,8 @@ for o in scene.collection.objects:
     if o.type == "MESH" and o.name.startswith(("body", "boom", "wall", "bay_door", "fan_door", "well_door_nose")):
         for p in o.data.polygons:
             p.use_smooth = o is body or o is top_door and p.normal.z > .3
+
+shade_belly([body, door_L, door_R] + [d for d, *_ in vent_doors] + [d for d, *_ in bay_doors if "side" not in d.name] + [d for d, *_ in well_doors])
 
 # panel lines
 bpy.context.view_layer.update()
@@ -959,6 +899,8 @@ for a, b in pairs:
 pose(0, 1); bpy.context.view_layer.update(); belly_open = [d for d, *_ in bay_doors if "side" not in d.name]
 print("STORE open belly bay doors %.3f m above the ground" % (min((d.matrix_world @ v.co).z for d in belly_open for v in d.data.vertices) - GROUND))
 pose(0); bpy.context.view_layer.update(); _t = [tree(d, d.matrix_world.copy()) for d in belly_open]
+_a = min((math.degrees(math.atan2(p.z - GROUND, MAIN_Y - p.y)), o.name) for o in scene.collection.objects if o.type == "MESH" and o.name not in GEAR and not o.name.startswith("well_door") for v in o.data.vertices for p in [o.matrix_world @ v.co] if p.y < MAIN_Y - .5)
+print("GEAR nose-up angle at which the tail touches: %.1f deg, %s" % _a)
 print("STORE nearest belly missile to a shut door %.3f m" % min(t.find_nearest(v.co)[3] for m in missiles if m.name.startswith(("missile_front", "missile_rear")) for v in m.data.vertices for t in _t))
 exec(open(os.path.join(SRC, "main_wells_check.py")).read())
 exec(open(os.path.join(SRC, "nose_check.py")).read())

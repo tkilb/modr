@@ -9,13 +9,20 @@
 ## Open
 - Main gear door outline: F-22 variant A, B or C (`tools/gear_f22_cutout_mockup.py`; B suggested). Keep the current outline until chosen.
 
-## Being built (Walt)
+## Built (Walt)
 Stages: 1 belly skin, 2 nozzle area, 3 hinge lines and clearances, 4 taller gear and doors, 5 intake lip, checks, renders in `out/b3t/`.
 Progress is logged below. If a stage is not listed, treat it as unfinished, even if files are already edited.
 
 ## Resuming elsewhere
-- All of this is uncommitted on the desktop, including earlier gear, vectoring (0.17.0) and docs work.
+- Work up to B3T v84 is committed and pushed; `git pull` to resume.
 - `out/` is git-ignored, so renders and mockups do not travel with the repo; they can be rebuilt.
 - The desktop game was last left in dev mode (`./mode.sh play` switches back).
 
 ## Progress
+- **Stages 1 to 5 built together, v84, build clean (0 CLIP hits), 2026-12-28 12:25.** Checkpoint: `out/ckpt/stage5` only; there are no copies of stages 1 to 4.
+  - 1 belly: new `src/belly.py`, replaces the old sculpt in `src/build.py`.
+  - 2 nozzles: hinge blocks share the skin's points, knuckles close the slit. Nozzles and thrust line not moved.
+  - 3 clearances: missiles 7.2 cm, vent duct 21 cm. Bay doors turn on straight pins, but the skin edge at the hinges still curves (front 30 mm, rear 16 mm).
+  - 4 gear: `GROUND` -2.07; struts draw in 9 cm (main) and 10 cm (nose) to fold. Open bay doors clear the ground by 7.1 cm (v83: 18).
+  - 5 lip join smoothed, renders in `out/b3t/`.
+- **Next:** owner looks at `out/b3t/`; owner decides on the hinge edges; Unity gear height (`MoveGear`) not refitted to the taller legs. No half-finished edits.

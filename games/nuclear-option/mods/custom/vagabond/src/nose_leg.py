@@ -1,8 +1,8 @@
 # Nose leg (gear build part 3; "trimmed B" of tools/nose_gear_tough_mockup.py). It folds straight forward, 90 degrees about NP, once the strut has
-# drawn in by NDROOP. Built standing on the ground (strut at 0). Every group is one rigid object: nose_leg (hinge, cylinder, brace lug), nose_light,
+# drawn in by NDROOP + NSHRINK. Built standing on the ground (strut at 0). Every group is one rigid object: nose_leg (hinge, cylinder, brace lug), nose_light,
 # nose_strut (slides: piston, fork, axle, mud guard), nose_wheel (the A-19 Brawler's nose wheel at 85 %, slides too), nose_link_up / _low (torque
 # links), nose_brace_up / _low (folding drag brace; its fixed shaft and the hinge reach the well's walls).
-NSCALE, NDROOP = .85, .10                                    # NDROOP: the strut hangs this much longer in the air
+NSCALE, NDROOP, NSHRINK = .85, .10, .10                      # the strut hangs NDROOP longer in the air, and is drawn in by NSHRINK to fold
 _w = next(p for p in stock("brawler") if p["name"] == "wheel_F"); _lo, _hi = ([f(q[i] for q in _w["v"]) for i in range(3)] for f in (min, max))
 _c = (Vector(_lo) + Vector(_hi))/2; NWR, NWW = (_hi[2] - _lo[2])*NSCALE/2, (_hi[0] - _lo[0])*NSCALE      # tyre radius and width
 NP = Vector((0, 3.40, -.62)); NHUB = Vector((0, NP.y, GROUND + NWR)); NK = Vector((0, NP.y, -1.17)); NCR = NHUB + Z_*(NWR + .055)     # hinge, wheel, foot of the cylinder, crown of the fork
@@ -49,7 +49,7 @@ _t = BVHTree.FromPolygons(_v, _f); print("GEAR nose tyre %.1f x %.1f cm, nearest
 def aim_x(old, new, a, b):                                   # as aim(), for directions in the y-z plane
     return Matrix.Translation(b) @ Matrix.Rotation(math.atan2(new.z, new.y) - math.atan2(old.z, old.y), 4, "X") @ Matrix.Translation(-a)
 def nose_leg_pose(q, ext=None, steer=0):                     # the main legs' timeline. ext: strut length over standing height; steer: degrees
-    t = main_step(q, "leg swings"); m = nose_swing(t); e = -Z_*(NDROOP*(1 - main_step(q, "strut shortens")) if ext is None else ext)
+    t = main_step(q, "leg swings"); m = nose_swing(t); e = -Z_*(NDROOP - (NDROOP + NSHRINK)*main_step(q, "strut shortens") if ext is None else ext)
     k1 = NLK1 + e; k = nose_link_knee(k1); a = m @ NATT; n = knee(a, NB, NL1, NL2, 1); s = m @ about(NP, Z_, steer); slide = s @ Matrix.Translation(e)
     for name, w in dict(leg=m, light=m, strut=slide, wheel=slide, link_up=s @ aim_x(NLE - NLK0, k - NLK0, NLK0, NLK0), link_low=s @ aim_x(NLE - NLK1, k - k1, NLK1, k1),
                         brace_up=aim_x(NE - NATT, n - a, NATT, a), brace_low=aim_x(NE - NB, n - NB, NB, NB)).items(): core[f"nose_{name}"].matrix_world = w

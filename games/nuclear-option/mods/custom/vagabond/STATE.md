@@ -20,6 +20,9 @@ Futuristic VTOL. The owner does not use Blender: all modelling is scripted, revi
 - Belly: option A2, creased twin bulges along the bay doors (owner locked it in, 2026-12-27; wires in
   `tools/belly_a_mockup.py`). Built in v82; v83 blends it into the trunks and vents (option B2, "stronger", picked by the owner
   2026-12-27 from `tools/belly_blend_mockup.py`). Owner on v83: "looks great! I love it".
+- **Belly since v84: "B3T"** (owner, 2026-12-28: "B3T please looks great"), which replaces the creased one above. Flat floor, one crisp line a
+  side, deepest behind the intakes, one run into the nozzles. Built in `src/belly.py`; picked from `tools/belly_smooth_mockup.py`.
+  Nozzles did not move. The gear stands 10 cm taller (`GROUND` -2.07); the game's gear in `unity/Editor/VagabondMod.cs` is not refitted to that yet.
 - Main gear folds outward, F-22 style (owner, 2026-12-27). It may cross the wing joint: the gear breaks off with wing
   damage. This replaces the forward fold and the Vagrant gear test in `PLAN.md`.
 - Gear details (owner, 2026-12-27): the big outer door recloses with the gear down (the real F-22's stays open); the

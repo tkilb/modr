@@ -5,7 +5,7 @@
 X_, Y_, Z_ = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 MP = Vector((.84, -3.6, -.70)); ME = MP + X_*.48 - Z_*.36; MK = MP + Vector((.27, 0, -.03))     # hinge, top of the post, knee of the arm
 MHUB = Vector((ME.x, -3.6, GROUND + .368)); MWHEEL = MHUB + X_*.213; MD = -Z_
-DROOP = .12                                                  # the strut hangs this much longer in the air
+DROOP, SHRINK = .12, .09                                     # the strut hangs this much longer in the air, and is drawn in this much to fold
 RAM_A, RAM_B = Vector((.71, -3.6, .02)), MP + Vector((.17, 0, .125))      # the ram: under the well's roof, and on the arm
 RUBBER = mat("tyre", (.03, .03, .032), 0, .75)
 def solid_tube(a, b, r, n=20, bev=.008):                     # a closed round bar with chamfered ends
@@ -31,7 +31,7 @@ def main_part(kind, lumps, m=METAL, fix=True):
         n = f"main_{kind}{s}"; o = core[n] = mesh(n, [(p.x*s, p.y, p.z) for p in v], f if s > 0 else [g[::-1] for g in f], m); MAIN[side].append(n); GEAR.append(n)
         if fix: bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(o.data); bm.free()
 def main_swing(t): return about(MP, Y_, -90*t)
-LK0, LK1, LN, LLEN = ME - Z_*.11 + Y_*.12, MHUB + Y_*.085, Y_, .30       # torque links ahead of the strut
+LK0, LK1, LN, LLEN = ME - Z_*.11 + Y_*.12, MHUB + Y_*.085, Y_, .335       # torque links ahead of the strut
 def link_knee(k1):
     u = (k1 - LK0).normalized(); n = (LN - u*LN.dot(u)).normalized(); return (LK0 + k1)/2 + n*math.sqrt(max(0, LLEN**2 - ((k1 - LK0).length/2)**2))
 LE = link_knee(LK1)
@@ -55,7 +55,7 @@ for g in (1, -1):                                            # the fork that tak
 _leg += [solid_tube(RAM_B - Y_*.056, RAM_B + Y_*.056, .017, 12)]
 # the post. Its top is a cone, or the wing door's edge would brush it. Below .05 under the elbow it is slimmer: the tyre's side comes up beside it
 # when the strut is squeezed
-POST_TOP, POST_FOOT, PISTON_TOP = .150, .22, .090            # over, under and over the elbow
+POST_TOP, POST_FOOT, PISTON_TOP = .150, .22, .030            # over, under and over the elbow
 _leg += [turned(ME + Z_*POST_TOP, -Z_, [(0, .032), (.005, .038), (.020, .038), (.020, .050), (.026, .054), (.092, .084), (.102, .088), (.114, .088), (.116, .092), (.136, .092), (.138, .090), (.197, .090), (.207, .084), (.314, .084), (.316, .088), (.362, .088), (POST_TOP + POST_FOOT, .080)])]
 # torque links ahead of the strut: open forks, wide at the post and at the foot, one inside the other at the knee
 LKX = .045
@@ -91,7 +91,7 @@ _FLIP = Matrix.Diagonal((-1, 1, 1, 1))
 def aim(old, new, a, b):                                     # carries point a to b and turns direction old to new
     return Matrix.Translation(b) @ old.rotation_difference(new).to_matrix().to_4x4() @ Matrix.Translation(-a)
 def main_legs_pose(q, ext=None):                             # q as in MAIN_SEQ. ext: strut length over standing height, if not the timeline's
-    t = main_step(q, "leg swings"); m = main_swing(t); e = MD*(DROOP*(1 - main_step(q, "strut shortens")) if ext is None else ext)
+    t = main_step(q, "leg swings"); m = main_swing(t); e = MD*(DROOP - (DROOP + SHRINK)*main_step(q, "strut shortens") if ext is None else ext)
     k1 = LK1 + e; knee = link_knee(k1); b = m @ RAM_B; u = (b - RAM_A).normalized(); slide = m @ Matrix.Translation(e)
     at = dict(leg=m, strut=slide, wheel=slide, link_up=m @ aim(LE - LK0, knee - LK0, LK0, LK0), link_low=m @ aim(LE - LK1, knee - k1, LK1, k1),
               ram_cyl=aim(RAM_U, u, RAM_A, RAM_A), ram_rod=aim(RAM_U, u, RAM_B, b), ram_mount=Matrix())
