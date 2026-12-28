@@ -139,10 +139,8 @@ func UpdateAll(env *config.Environment, targetMod string, dryRun bool) (*UpdateS
 
 // UpdateWorkspace checks upstream sources and updates lockfile for a specific workspace.
 func UpdateWorkspace(env *config.Environment, ws *workspace.Workspace, targetMod string, dryRun bool) (*UpdateSummary, error) {
-	requireAboutXML := true
-	if ws.Spec != nil && ws.Spec.Driver == "generic" {
-		requireAboutXML = false
-	}
+	// About/About.xml is RimWorld mod metadata; no other game ships it.
+	requireAboutXML := ws.Spec == nil || ws.Spec.Driver == "rimworld"
 	return runUpdatePaths(env, ws.ManifestPath, ws.LockfilePath, ws.VendorDir, targetMod, requireAboutXML, dryRun)
 }
 
