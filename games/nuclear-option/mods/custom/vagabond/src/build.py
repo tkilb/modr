@@ -630,7 +630,7 @@ def strip(rows, runs):                                   # closed box sections a
         ends[a] = ends.get(a, 0) + 1; ends[b] = ends.get(b, 0) + 1
         f += [(at[a] + k, at[a] + (k+1) % 4, at[b] + (k+1) % 4, at[b] + k) for k in range(4)]
     return v, f + [tuple(at[i] + k for k in range(4)) for i, n in ends.items() if n == 1]
-def fit_door(o, inward, T, seam=None, cover=False, wide=.03, clear=.004, hinge=None, reach=None, tilt=0, under=0):   # under: how far the seal reaches out behind the frame. clear: from the door's back to the strip behind the seam
+def fit_door(o, inward, T, seam=None, cover=False, wide=.03, clear=.004, hinge=None, reach=None, tilt=0, under=0, gap=GAP, stretch=4):   # under: how far the seal reaches out behind the frame. clear: from the door's back to the strip behind the seam. gap: the trim all round. stretch: how far a seal's corner may run along the seam, in seal widths
     bm, edges, co, out, way, each_, mitre = rim(o, inward); lean, half, trim = {}, .007, {}
     if hinge:                                             # belly doors rise towards their seam, so the back edge there would swing across the
         a, ax = hinge, TILT[o.name]                       # centre line as they start to open: it leans back by that much. Seals and strip go
@@ -648,7 +648,7 @@ def fit_door(o, inward, T, seam=None, cover=False, wide=.03, clear=.004, hinge=N
     for a, b in line:                                    # both doors' seals meet exactly on the seam
         for i, j in ((a, b), (b, a)):
             if i in along:
-                d = (co[j] - co[i]).normalized(); along[i] = d / max(.25, d.dot(along[i]))
+                d = (co[j] - co[i]).normalized(); along[i] = d / max(1/stretch, d.dot(along[i]))
     rows = {i: [co[i] - out[i]*z + along[i]*w for w, z in ((-under, T + .004), (wide, T + .004), (wide, T + .008), (-under, T + .008))] for i in used}
     if hinge:                                             # a seal beside a crease would cut its corner: lift it to follow the door's back
         skin_ = BVHTree.FromBMesh(bm)
@@ -670,7 +670,7 @@ def fit_door(o, inward, T, seam=None, cover=False, wide=.03, clear=.004, hinge=N
             mid = min(pts[1:-1] or pts, key=lambda i: abs(co[i].y - y)); return co[a].lerp(co[b], u), out[mid], way[mid]
         ys = [(t0, .001), (y0, half)] + [(co[i].y, half) for i in pts if y0 + .01 < co[i].y < y1 - .01] + [(y1, half), (t1, .001)]
         cut_ = {k: [c - n*z + w*x for x, z in ((-h, lift + 2*h*tilt), (h, lift), (h, lift + .003), (-h, lift + 2*h*tilt + .003))] for k, (y, h) in enumerate(ys) for c, n, w in [at(y)]}
-    for i in co: bm.verts[i].co += way[i]*GAP + (Vector((math.copysign(trim[i], hinge.x), 0, 0)) if i in trim else Vector())
+    for i in co: bm.verts[i].co += way[i]*gap + (Vector((math.copysign(trim[i], hinge.x), 0, 0)) if i in trim else Vector())
     bm.to_mesh(o.data); bm.free(); thicken(o, inward, T, across, lean)
     if lean: print("MESH seam of", o.name, "leans back by at most %.1f mm, strip half width %.1f mm, trimmed by up to %.1f mm more" % (1000*max(map(abs, lean.values())), 1000*half, 1000*max(trim.values())))
     if cover:
@@ -698,7 +698,7 @@ for o in (door_L, door_R):
 # the nose doors are narrow, so they roll the most: their strip sits higher and its free edge tips up, or it bites the other door
 for o, h_, _ in well_doors: fit_door(o, up, DOOR_T, centre_line if "nose" in o.name else None, o.name == "well_door_nose1", wide=.012, clear=.018 if "nose" in o.name else .004, hinge=h_ if "nose" in o.name else None, reach=.0195, tilt=.3)
 for o, _, _, kind in main_doors:
-    fit_door(o, up, DOOR_T, on_main_seam, wide=.028 if kind == "side" else .012, under=.006)      # the side door's wide seal closes the sight lines; the wheel brushes a wider one on the wing door
+    fit_door(o, up, DOOR_T, on_main_seam, wide=.028 if kind == "side" else .012, under=.006, gap=MAIN_GAP, stretch=1.4)      # the side door's wide seal closes the sight lines; the wheel brushes a wider one on the wing door
     if kind == "wing": corner_strip(o, DOOR_T)
     if kind == "side": relieve_corners(o)
 for o, h_, _ in bay_doors:

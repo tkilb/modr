@@ -27,3 +27,7 @@ Progress is logged below. If a stage is not listed, treat it as unfinished, even
   - 4 gear: `GROUND` -2.07; struts draw in 9 cm (main) and 10 cm (nose) to fold. Open bay doors clear the ground by 7.1 cm (v83: 18).
   - 5 lip join smoothed, renders in `out/b3t/`.
 - **Next:** owner looks at `out/b3t/`; owner decides on the hinge edges; Unity gear height (`MoveGear`) not refitted to the taller legs. No half-finished edits.
+- **Main gear doors, F-22 variant B (chunks 1 and 2: outline, wells, clearances), clean build, 0 hits.** `src/main_wells.py`: `FRONT`, `REAR`, `outline()`.
+  - Seen from below, front edges run at the wing's leading-edge angle (38 deg), rear edges at the trailing edge's (19 deg), wing-door hinge along the airflow. One point per end on the wing door, so each door stays convex and the plane cuts still work.
+  - The mock's points were shallower (8 cm); at the true wing angle the front point reaches 38 cm ahead of the seam, the rear one 17 cm.
+  - The wells' end walls follow the outline (`wall_at`). The mock's side/wing door overlap is gone.
