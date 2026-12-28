@@ -34,3 +34,9 @@ Progress is logged below. If a stage is not listed, treat it as unfinished, even
 - **Chunk 3, flush fit and sight lines, v85, clean build (0 CLIP, 0 GEAR hits).** Renders in `out/doorsB/`.
   - Shut doors: 1.5 mm trim each side (was 3; `MAIN_GAP`), door rim level with the skin to within 0.4 mm. The belly-hinge corners lost their wide wedge.
   - Seen into the shut wells from below: 7.5 / 7.2 cm2 right / left (was 20.8 / 20.0). What is left is mostly the 16 cm gap in the strip behind the seam, where the leg's post passes 2 mm from the wing door.
+
+## Where the owner left off (2026-12-28)
+- Door B (v85) is built and pushed. **Waiting on the owner:** happy with the simpler wing-angle shape, or bring back more of B's corners? Renders: `out/doorsB/` (desktop only).
+- Also unconfirmed: leave the curved bay door hinge edges as they are (recommended).
+- Not started: Unity gear height (`MoveGear`) and an in-game build of v85.
+- Nothing is running; do not start further work until the owner is back.
