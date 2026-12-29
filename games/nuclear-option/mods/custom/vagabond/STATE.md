@@ -1,4 +1,4 @@
-# FS-53 Vagabond: state (2026-12-27)
+# FS-53 Vagabond: state (2026-12-29)
 
 ## Goal
 A rank 4 aircraft mod for Nuclear Option. Working name was "Super Vagrant"; now **FS-53 Vagabond**.
@@ -73,7 +73,14 @@ Big belly vents, duct ramps, closing nozzles and wing roll vents (`src/vents.py`
 v81: four narrow doors per engine, straight across, with heat tiles inside and under the ramp, and plates that slide out into the
 nozzle corners. With the in-game wheels the doors touch the ground at 12.3 degrees nose up (v80: 8.4). Clip check 0 hits.
 
-## Where it stands (v83)
+## Where it stands (v86)
+v86 (2026-12-29): the main gear doors are mockup B of `tools/gear_f22_cutout_mockup.py` with the middle line on the wing and body join
+(owner approved the wire: "LGTM, please build"). This replaces the door outlines described under "Design decisions" and in `PLAN.md`.
+Full build: clip check 0 hits, folded gear 0 points outside. Model only, not in game. Details at the end of `HANDOFF_B3T.md`.
+Open: the lowered side door's long edge is slightly wavy; door inner faces and main wells have no ribs; `MoveGear` in
+`unity/Editor/VagabondMod.cs` is not refitted to the taller gear; the bay doors' curved hinge edges are unconfirmed.
+
+## Earlier (v83)
 v83 (2026-12-27): belly blend B2 built (`sculpt()`, `belly_z_at()` and the tables above them in `src/build.py`). The ridges run from the
 nose gear through both bays and fork at the bays' joint into the seams of the two inner vent doors; the trunks slope to one straight line
 a side, so the flat strip beside the hinges is gone; the trough carries on aft and its bottom turns round behind the rear bay. The bay

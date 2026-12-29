@@ -19,29 +19,34 @@ print("GEAR main doors' creases:", "; ".join(f"{n} " + ", ".join("(%.3f, %.2f, %
 LOWER, UPPER = [p for p, _ in _lo], [p for p, _ in _up]
 def half_plane(p, q, side): n = Vector((q.y - p.y, p.x - q.x, 0)).normalized()*side; return n, n.dot(p)      # inside where n.c < k
 _n, _k = half_plane(*UPPER, 1)
-# The outline (owner, 2026-12-28: F-22 variant B, cut to the wing's angles). Seen from below every front edge runs along a wing's leading edge, every
-# rear edge along a trailing edge (as the hover vents), and the long sides along the airflow. Each door comes to one point at each end; the two
-# meet in a shallow notch at the seam. FRONT, REAR: how far the seam reaches from MAIN_Y; how far out the line through the wing door's outer corner is at x = 0
-LE_CUT, TE_CUT = 2.90/3.70, 1.35/3.90                     # src/wing.py
-FRONT, REAR = (.341, 2.045), (.360, 1.105)
+# The outline (owner, 2026-12-29: mockup B of tools/gear_f22_cutout_mockup.py, its middle line on the wing and body join). Each corner is (how far
+# across the skin from the belly hinge, how far forward of MAIN_Y), from the hinge out to the wing door's hinge. The seam is at SEAM_U, the wing
+# door's hinge at HINGE_U; across each door x runs evenly between its two edges, so the middle line follows the join. Both doors stay convex.
+SEAM_U, HINGE_U = .481, 1.621
+FRONT = [(0, .48), (.08, .56), (.32, .56), (SEAM_U, .45), (.78, .53), (1.40, .45), (HINGE_U, .26)]
+REAR = [(0, -.44), (.20, -.60), (SEAM_U, -.45), (.70, -.53), (1.28, -.45), (HINGE_U, -.24)]
 def on_line(p, q, y): return p.lerp(q, (y - p.y)/(q.y - p.y))
-def outline(g, slope, seam_, out_):                          # one end's corners as (x, distance from MAIN_Y): belly hinge, seam, point, wing hinge
-    xs = on_line(*UPPER, MAIN_Y + g*seam_).x; h = seam_
-    for _ in range(9): xh = on_line(*LOWER, MAIN_Y + g*h).x; h = seam_ + slope*(xs - xh)       # the hinge is not quite along the airflow
-    xp = (out_ - seam_ + slope*xs)/(2*slope); return [(xh, h), (xs, seam_), (xp, out_ - slope*xp), (WING_HX, out_ - slope*WING_HX)]
-ENDS = {1: outline(1, LE_CUT, *FRONT), -1: outline(-1, TE_CUT, *REAR)}
+def corner(u, a):                                            # as (x, distance from MAIN_Y)
+    y = MAIN_Y + a; xl, xs = on_line(*LOWER, y).x, on_line(*UPPER, y).x
+    return (xl + (xs - xl)*u/SEAM_U if u <= SEAM_U else xs + (WING_HX - xs)*(u - SEAM_U)/(HINGE_U - SEAM_U)), abs(a)
+ENDS = {1: [corner(*c) for c in FRONT], -1: [corner(*c) for c in REAR]}
+AT_SEAM = {g: [u for u, _ in e].index(SEAM_U) for g, e in ((1, FRONT), (-1, REAR))}
 print("GEAR main doors' outline:", "; ".join(("front " if g > 0 else "rear ") + " ".join("(%.3f, %.3f)" % (x, MAIN_Y + g*h) for x, h in e) for g, e in ENDS.items()))
 def end_at(x, g):                                            # how far the doorway reaches from MAIN_Y at x
-    e = ENDS[g]; k = next((k for k in range(2) if x <= e[k+1][0]), 2); (a, p), (b, q) = e[k:k+2]; return p + (q - p)*(x - a)/(b - a)
+    e = ENDS[g]; k = next((k for k in range(len(e) - 2) if x <= e[k+1][0]), len(e) - 2); (a, p), (b, q) = e[k:k+2]; return p + (q - p)*(x - a)/(b - a)
 def end_plane(g, k):                                         # the upright plane through corners k and k + 1
     (a, p), (b, q) = ENDS[g][k:k+2]; n = Vector((p - q, g*(b - a), 0)).normalized(); return n, n.dot(Vector((a, MAIN_Y + g*p, 0)))
-SIDE_PLAN = [half_plane(*LOWER, -1), (_n, _k), end_plane(-1, 0), end_plane(1, 0)]
-WING_PLAN = [(-_n, -_k), (Vector((1, 0, 0)), WING_HX)] + [end_plane(g, k) for g in (-1, 1) for k in (1, 2)]
+SIDE_PLAN = [half_plane(*LOWER, -1), (_n, _k)] + [end_plane(g, k) for g in (-1, 1) for k in range(AT_SEAM[g])]
+WING_PLAN = [(-_n, -_k), (Vector((1, 0, 0)), WING_HX)] + [end_plane(g, k) for g in (-1, 1) for k in range(AT_SEAM[g], len(ENDS[g]) - 1)]
 REACH = [MAIN_Y + g*(max(h for _, h in ENDS[g]) + .03) for g in (-1, 1)]        # the doorway's length, with a little to spare
-SEAM_Y = (MAIN_Y - REAR[0], MAIN_Y + FRONT[0])
+SEAM_Y = (MAIN_Y - ENDS[-1][AT_SEAM[-1]][1], MAIN_Y + ENDS[1][AT_SEAM[1]][1])
 WALL = .018                                                  # how far the well's end walls stand outside the doorway
 def wall_at(x, g):                                           # inboard of the belly hinge the well stays wide enough for the leg's hinge
-    x0, h0 = ENDS[g][0]; return max(.450, h0 + WALL) if x < x0 - .06 else end_at(x, g) + WALL if x > x0 else max(.450, h0 + WALL) + (h0 + WALL - max(.450, h0 + WALL))*(x - x0 + .06)/.06
+    x0, h0 = ENDS[g][0]; far = max(.450, h0 + WALL)
+    def near(x):                                             # beside the side door the wall also clears the door's thickness: its ends flare from the hinge
+        deep = .035 if x < ENDS[g][AT_SEAM[g]][0] else 0
+        return max(end_at(x + deep*i/7, g) for i in range(8)) + WALL
+    return far if x < x0 - .06 else near(x) if x > x0 else far + (near(x0) - far)*(x - x0 + .06)/.06
 def on_main_seam(p): return abs(_n.dot(Vector((abs(p.x), p.y, 0))) - _k) < 1e-3
 POST_GAP = .080                                              # half the gap in the strip behind the doors' seam
 SEAM_AT = {}                                                 # the seam between the two doors: (point, way down the side, way out along the wing)
@@ -118,10 +123,10 @@ def corner_strip(d, T):                                      # the doors meet in
     bmesh.ops.recalc_face_normals(bm, faces=new)
     for g in new: g.material_index = len(d.data.materials) - 1
     bm.to_mesh(d.data); bm.free()
-def relieve_corners(d):                                      # the hinge-side corners are 2 mm shorter, or they catch the slanted frame as the door swings
+def relieve_corners(d):                                      # the hinge-side corners and the rear seam corner are 2 mm shorter, or they catch the slanted frame as the door swings
     for v in d.data.vertices:
         u = (v.co.z - LOWER[0].z)/(UPPER[0].z - LOWER[0].z)  # 0 at the hinge's crease, 1 at the seam
-        if u < .2 and abs(v.co.y - MAIN_Y) > end_at(abs(v.co.x), 1 if v.co.y > MAIN_Y else -1) - .045: v.co.y -= math.copysign(.002, v.co.y - MAIN_Y)
+        if (u < .2 or u > .75 and v.co.y < MAIN_Y) and abs(v.co.y - MAIN_Y) > end_at(abs(v.co.x), 1 if v.co.y > MAIN_Y else -1) - .045: v.co.y -= math.copysign(.002, v.co.y - MAIN_Y)
 def drop_spikes(o):                                          # the cuts leave spikes of no width on faces at the seams: they run out into the opening,
     bm = bmesh.new(); bm.from_mesh(o.data); n = 0            # show as dark slivers, and doors swing through them
     for f in list(bm.faces):

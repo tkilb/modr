@@ -40,3 +40,11 @@ Progress is logged below. If a stage is not listed, treat it as unfinished, even
 - Also unconfirmed: leave the curved bay door hinge edges as they are (recommended).
 - Not started: Unity gear height (`MoveGear`) and an in-game build of v85.
 - Nothing is running; do not start further work until the owner is back.
+
+## v86: main gear doors are mockup B (2026-12-29)
+- Owner approved the wire ("LGTM, please build"): B's outline from `tools/gear_f22_cutout_mockup.py`, middle line on the wing and body join. Replaces the
+  v85 wing-angle outline, and B's end angles stand as drawn. Corners are `FRONT` and `REAR` in `src/main_wells.py`.
+- To clear B's flared side door ends: the well's end walls stand back beside the side door (`wall_at`), and the rear seam corner is 2 mm shorter.
+- Full build: CLIP hits 0, folded gear 0 points outside. Renders `out/mockup/gear_join/v86_*.png`; v85 model saved in `out/v85/`.
+- Open: the lowered side door's long edge is slightly wavy; door inner faces and main wells have no ribs. Not in game.
+- `stock/fighter1.pkl` and `stock/brawler.pkl` are not in git, so a build on a fresh clone needs the game installed.
