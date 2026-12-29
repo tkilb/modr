@@ -73,7 +73,12 @@ Big belly vents, duct ramps, closing nozzles and wing roll vents (`src/vents.py`
 v81: four narrow doors per engine, straight across, with heat tiles inside and under the ramp, and plates that slide out into the
 nozzle corners. With the in-game wheels the doors touch the ground at 12.3 degrees nose up (v80: 8.4). Clip check 0 hits.
 
-## Where it stands (v86)
+## Where it stands (v87)
+v87 (2026-12-29): the wing and body join runs straight under the main gear doors (`straighten_join` in `src/main_wells.py`; skin moved up to about
+13 mm, fading out 18 cm either side), so the lowered side door's long edge is no longer wavy. No corner is trimmed on the outer face (1.5 mm gap
+all round); only the back edge draws in 4 mm at the corners (`RELIEF`). The break in the strip for the leg's post is 13 cm (was 16). Clip check 0 hits.
+Committed at the owner's request. The wavy edge listed as open below is this fix.
+
 v86 (2026-12-29): the main gear doors are mockup B of `tools/gear_f22_cutout_mockup.py` with the middle line on the wing and body join
 (owner approved the wire: "LGTM, please build"). This replaces the door outlines described under "Design decisions" and in `PLAN.md`.
 Full build: clip check 0 hits, folded gear 0 points outside. Model only, not in game. Details at the end of `HANDOFF_B3T.md`.

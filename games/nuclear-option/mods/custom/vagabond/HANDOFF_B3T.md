@@ -48,3 +48,10 @@ Progress is logged below. If a stage is not listed, treat it as unfinished, even
 - Full build: CLIP hits 0, folded gear 0 points outside. Renders `out/mockup/gear_join/v86_*.png`; v85 model saved in `out/v85/`.
 - Open: the lowered side door's long edge is slightly wavy; door inner faces and main wells have no ribs. Not in game.
 - `stock/fighter1.pkl` and `stock/brawler.pkl` are not in git, so a build on a fresh clone needs the game installed.
+
+## v87: straight join under the main doors (2026-12-29)
+- The side door's edge sagged because the join bends at y -3.4. `straighten_join(-.50, .50)` moves the skin, up to about 13 mm, before the cut.
+- Outer face untrimmed (1.5 mm gap all round); the back edge alone draws in 4 mm at the four corners (`RELIEF`). Full build: CLIP hits 0. Seen into
+  the shut wells from below 6.0 / 7.5 cm2 right / left (v86: 6.5 / 6.0). v86 model in `out/v86/`.
+- `POST_GAP` .080 to .065 (at .060 the leg hits the wing door). Seen past the shut doors, cm2 right / left (v86 in brackets): below 5.2 / 6.8 (6.5 / 6.0),
+  45 deg 13.8 / 14.0 (16.5 / 18.5), 20 deg 2.2 / 6.5 (5.2 / 3.0), front 3.2 / 3.2 (4.8 / 3.8), rear 3.8 / 3.8 (4.2 / 4.8).

@@ -13,6 +13,23 @@ def crease(y, u0, u1):                                       # the sharpest bend
         P.append(min(hs, key=lambda h: h.z) if hs else None)
     turn = lambda i: (P[i] - P[i-W]).angle(P[i+W] - P[i])
     best = max((i for i in range(W, len(P) - W) if P[i-W] and P[i] and P[i+W]), key=turn); return P[best], math.degrees(turn(best))
+import numpy as np
+def straighten_join(a0, a1, reach=.18):                      # the doors' seam lies on the join, so the join runs straight between its ends, or the side
+    ys = [MAIN_Y + a0 + (a1 - a0)*i/36 for i in range(37)]   # door's free edge sags when it hangs open. The skin near it moves up or down, fading out by `reach`
+    P = [crease(y, .5, 1.1)[0] for y in ys]
+    off = [P[0].z + (P[-1].z - P[0].z)*(y - ys[0])/(ys[-1] - ys[0]) - p.z for y, p in zip(ys, P)]
+    at_ = lambda y, v: float(np.interp(y, ys, v))
+    for o in (body, *wings):
+        used = {i for f in o.data.polygons for i in f.vertices}
+        for i in used:
+            c = o.data.vertices[i].co
+            if not (ys[0] < c.y < ys[-1]): continue
+            d = math.hypot(abs(c.x) - at_(c.y, [p.x for p in P]), c.z - at_(c.y, [p.z for p in P]))
+            if d < reach: c.z += at_(c.y, off)*(1 - (d/reach)**2)**2
+        o.data.update()
+    print("GEAR main doors' join straightened, mm: up to %.1f" % (1000*max(map(abs, off))))
+straighten_join(-.50, .50)
+_whole = [tree(body), tree(wings[0])]
 _ends = (MAIN_Y - MAIN_HALF, MAIN_Y + MAIN_HALF)
 _lo, _up = [crease(y, .0, .5) for y in _ends], [crease(y, .5, 1.1) for y in _ends]
 print("GEAR main doors' creases:", "; ".join(f"{n} " + ", ".join("(%.3f, %.2f, %.3f) %.0f deg" % (*p, a) for p, a in c) for n, c in (("lower", _lo), ("upper", _up))))
@@ -48,7 +65,7 @@ def wall_at(x, g):                                           # inboard of the be
         return max(end_at(x + deep*i/7, g) for i in range(8)) + WALL
     return far if x < x0 - .06 else near(x) if x > x0 else far + (near(x0) - far)*(x - x0 + .06)/.06
 def on_main_seam(p): return abs(_n.dot(Vector((abs(p.x), p.y, 0))) - _k) < 1e-3
-POST_GAP = .080                                              # half the gap in the strip behind the doors' seam
+POST_GAP = .065                                              # half the gap in the strip behind the doors' seam
 SEAM_AT = {}                                                 # the seam between the two doors: (point, way down the side, way out along the wing)
 main_doors = []                                              # (door, hinge, angle fully open, "wing" or "side")
 for s_, wing_ in ((1, wings[0]), (-1, wings[1])):
@@ -123,10 +140,13 @@ def corner_strip(d, T):                                      # the doors meet in
     bmesh.ops.recalc_face_normals(bm, faces=new)
     for g in new: g.material_index = len(d.data.materials) - 1
     bm.to_mesh(d.data); bm.free()
-def relieve_corners(d):                                      # the hinge-side corners and the rear seam corner are 2 mm shorter, or they catch the slanted frame as the door swings
+RELIEF = .004
+def relieve_corners(d):                                      # the outer face keeps its hairline; only the back edge at the four corners draws in, or the
+    outer = {i for p in d.data.polygons if p.material_index == 0 for i in p.vertices}       # door catches the slanted frame as it swings
     for v in d.data.vertices:
+        if v.index in outer: continue
         u = (v.co.z - LOWER[0].z)/(UPPER[0].z - LOWER[0].z)  # 0 at the hinge's crease, 1 at the seam
-        if (u < .2 or u > .75 and v.co.y < MAIN_Y) and abs(v.co.y - MAIN_Y) > end_at(abs(v.co.x), 1 if v.co.y > MAIN_Y else -1) - .045: v.co.y -= math.copysign(.002, v.co.y - MAIN_Y)
+        if (u < .2 or u > .75) and abs(v.co.y - MAIN_Y) > end_at(abs(v.co.x), 1 if v.co.y > MAIN_Y else -1) - .06: v.co.y -= math.copysign(RELIEF, v.co.y - MAIN_Y)
 def drop_spikes(o):                                          # the cuts leave spikes of no width on faces at the seams: they run out into the opening,
     bm = bmesh.new(); bm.from_mesh(o.data); n = 0            # show as dark slivers, and doors swing through them
     for f in list(bm.faces):
