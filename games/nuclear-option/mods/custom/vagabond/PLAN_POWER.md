@@ -18,6 +18,19 @@ really fast".
 From the game's part data and the build settings, not from timed runs. Forward flight only: the Vortex's lift fan and
 hover jets are not counted.
 
+## True VTOL at heli bases (option B, chosen 2026-12-29, not built)
+
+Goal: take off vertically after rearming at a forward heli base, up to the 22 t maximum. No model work.
+
+Change: in `Tune` (`unity/Editor/VagabondMod.cs`), scale the hover system's `thrustAtAirspeed` curve by a further 1.2
+on top of the engine's factor. `Thrust` stays 200 kN. At a thrust to weight of 1.1, 22 t needs 237 kN against 200 now
+(an estimate from the build settings, not flown).
+
+- [ ] First check what the curve drives: it may not add lift, or may add forward speed too.
+- [ ] Build, then lift off at 22 t at a heli base.
+- [ ] Confirm the heli base rearms the Vagabond.
+- [ ] If it doesn't lift: raise `Thrust` to 240 kN and add drag to hold the top speed down.
+
 ## To decide
 
 - [ ] Keep 200 + 20 kN, or move to 180 + 40 kN: same 220 kN with afterburner, 1.15 dry at half fuel (a bit below the
