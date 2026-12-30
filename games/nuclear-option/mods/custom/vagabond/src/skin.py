@@ -38,7 +38,7 @@ def half_thick(x, y):
     lip_ = ease((min(a, .35) - y)/1.6)                      # paper thin behind the intake lip, then swelling at an even rate
     f = foil(t)*(blunt + (1 - blunt)*(lip_ + (math.sqrt(t/(t + .15)) - lip_)*ease((x - 1.8)/.5)))
     b = lerp(x, TE)
-    room = BULGE*(1 - ease((x - 1.7)/1.7))*max(0.0, min(1.0, (y - b)/(.45 + .9*flat(x, 1.95, 2.8))))*ease((-.3 - y)/3.1)     # the folded main wheel
+    room = BULGE*(1 - ease((x - 1.7)/1.7))*(1 - (1 - max(0.0, min(1.0, (y - b)/(-4.15 - b))))**2.0)*ease((-.3 - y)/3.1)     # the folded main wheel
     return ((lerp(x, thick)*f/2)**8 + room**8)**.125        # one flows into the other: no line where they meet
 def wing_top(x, y): return middle(x, y) + half_thick(x, y)
 def wing_low(x, y): return middle(x, y) - half_thick(x, y)
@@ -63,26 +63,34 @@ def paddle_z(x, low):
     p = min(max(x, _px[0]), _px[1]); z = (_up if low else _down)(_sole if low else _lid, p, HINGE_FACE - .004)
     return z + (.025 if low else -.025)*(1 - min(1.0, x/_px[0])**2)          # a soft valley between the engines
 def towards_paddle(y): return ease((-6.9 - y)/(-6.9 - Y_END))
-def old_top(x, y):                                          # the shape so far, seen from above and from below
+def _old_top(x, y):                                         # the shape so far, seen from above and from below
     at = max(y, Y_END + 1e-3); z = _down(_bodyT, x, at); k = towards_paddle(y)*(1 - ease((x - .98)/.12)) if y < -6.9 else 0
     if y < -4 and x < 1: z += (sum(_down(_bodyT, abs(x + d), at) for d in (-.06, -.04, -.02, 0, .02, .04, .06))/7 - z)*ease(-4 - y)*(1 - ease((x - .85)/.15))   # rounds the humps' edges
     return z + (paddle_z(x, False) - z)*k if k else z
+def old_top(x, y):                                          # a pimple on each shoulder ahead of the vents, pressed flat (owner)
+    z = _old_top(x, y); w = ease(1 - abs(x - .82)/.3)*ease(1 - abs(y + 4.65)/.7)
+    if w: z += (sum(_old_top(min(x + .05*i, 1.12), y + .08*j) for i in range(-3, 4) for j in range(-3, 4))/49 - z)*w
+    return z
 def old_low(x, y):
     z = _up(_bodyT, x, max(y, Y_END + 1e-3)); k = towards_paddle(y)
     return z + (paddle_z(x, True) - low_drop(x) - _up(_bodyT, x, Y_END + 1e-3))*k if k else z
 def smax(a, b, r):                                          # the higher of two lines, rounded where they cross
     h = max(0.0, 1 - abs(a - b)/r) if r > 1e-4 else 0.0
     return max(a, b) + h*h*r/4
-def shelf_line(y):                                          # the shoulder at y: one straight line from the spine out to the edge or the wing
+def _shelf_line(y):                                          # the shoulder at y: one straight line from the spine out to the edge or the wing
     edge = lead_x(y); k = ease((-.25 - y)/1.25)
     x_end = edge if k == 0 else -smax(-(edge - .28*k), -END_X(y), .5*k)
     x_aim = x_end - .45*k; z_edge = middle(edge, y)
     z_aim = z_edge + (wing_top(x_aim, y) - z_edge)*k if k else z_edge
     return edge, x_end, k, x_aim, z_aim, (z_aim - SHELF_Z(y))/(x_aim - 1.05)
+def shelf_line(y):                                          # the leading edge turns its corner sharply, which creased the
+    line = _shelf_line(y); w = ease(1 - abs(y + .25)/1.3)   # shelf (owner): its tilt changes over a longer stretch there
+    soft = sum((5 - abs(i))*_shelf_line(y + .15*i)[5] for i in range(-4, 5))/25 if w else line[5]
+    return line + ((soft - line[5])*w,)
 def shoulder(x, y, line):                                   # shelf and wing together, without the body
-    edge, x_end, k, x_aim, z_aim, slope = line
+    edge, x_end, k, x_aim, z_aim, slope, ease_off = line
     w = wing_top(x, y)
-    z = smax(z_aim + slope*(x - x_aim), w, .10*k*ease((x_end - x)/.9)*ease((edge - x)/.25))
+    z = smax(z_aim + slope*(x - x_aim) + ease_off*(x - 1.05)*ease((edge - x)/.5), w, .10*k*ease((edge - x)/.25))   # round where it lands on the wing too: no ridge (owner)
     return w + (z - w)*ease((y - lerp(x, TE))/.9)           # closed along the trailing edge
 def body_top(x, y):
     lim = 1.0 if y > -3.6 else 1.12

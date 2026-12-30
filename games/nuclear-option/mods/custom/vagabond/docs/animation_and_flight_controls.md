@@ -75,3 +75,11 @@ fly okay". Not checked: that the tilt's direction matches the stick, or how much
 petals and leave the thrust line out (untested).
 
 **Order of work:** part hierarchy export, surfaces and flaps, gear, gear doors (stock, then plugin), bay doors (when weapons are in scope), VTOL.
+
+## V fin movement: clearance study (2026-12-30, mockup on the v91 model, not built, not tried in game)
+Fin turns about its own span axis (41 degrees of cant). Heights `u` are measured along the fin from its datum, as `SEAT_U` is.
+- As built (v91): turning swings the root's front corner into the wing root. A plinth alone would need to be about 0.5 m tall for 35 degrees.
+- Workable: root straight at u -.11; front cut back at 45 degrees from y -6.30; fixed flat-topped plinth up to u -.116 (about 14 cm tall);
+  pivot at y -6.6. Mockup clears the body to 40 degrees either way, both fins; at 45 degrees one direction touches.
+- Checked against the `body` mesh only, not the paddles, the other fin or stores.
+- Open: the pivot is our assumption; whether the game adds pitch (35) and yaw (10) to 45 degrees is unknown.

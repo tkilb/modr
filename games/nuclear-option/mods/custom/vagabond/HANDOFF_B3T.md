@@ -1,5 +1,12 @@
 # Handoff: B3T belly (2026-12-28)
 
+## FIRST TODO next session (owner, 2026-12-30)
+- V fin movement: start with **animated wire mocks**, with realistic movement ranges, not exaggerated ones. Show them before building anything.
+- Suggested, not yet agreed: fixed front of the fin running into the body, with a moving flap on its back edge (drops the all-moving fin). The owner
+  disliked the solid mocks of the wedge, fill and plinth ("look pretty bad").
+- Ranges: the Ifrit's figures are in `docs/animation_and_flight_controls.md` (with the clearance study); agree ours with the owner.
+- Model is v91, uncommitted. The fin front still floats about 13 cm (see the end of this file). v87 to v90 are in `out/` (desktop only).
+
 ## Decided by the owner
 - Belly is **B3T** (mock: `tools/belly_smooth_mockup.py`, kind `B3T`). Replaces the locked v83 belly.
 - Gear stands about 10 cm taller.
@@ -55,3 +62,24 @@ Progress is logged below. If a stage is not listed, treat it as unfinished, even
   the shut wells from below 6.0 / 7.5 cm2 right / left (v86: 6.5 / 6.0). v86 model in `out/v86/`.
 - `POST_GAP` .080 to .065 (at .060 the leg hits the wing door). Seen past the shut doors, cm2 right / left (v86 in brackets): below 5.2 / 6.8 (6.5 / 6.0),
   45 deg 13.8 / 14.0 (16.5 / 18.5), 20 deg 2.2 / 6.5 (5.2 / 3.0), front 3.2 / 3.2 (4.8 / 3.8), rear 3.8 / 3.8 (4.2 / 4.8).
+
+## v88: wing root slope, option B (built 2026-12-29)
+- Owner picked B over A (pictures: `out/mockup/bulge/slope*.png`). In `half_thick()` in `src/skin.py`, the bulge over the folded main wheel now runs as
+  one even slope from behind the wheel well to the trailing edge.
+- Full build: CLIP hits 0, folded gear 0 points outside, main door sight lines same as v87. v87 model in `out/v87/`. Not in game.
+
+## v89: shoulder pimple smoothed (2026-12-29)
+- Owner saw a dark bump on the right shoulder ahead of the vent doors (in v87 too, both sides). `old_top()` in `src/skin.py` now averages a small
+  patch round x .82, y -4.65. Full build: CLIP hits 0. v88 model in `out/v88/`.
+
+## v90: crease at the leading edge corner (2026-12-29)
+- Owner saw a diagonal dent running into the corner where the leading edge turns (pre-existing). `shelf_line()` in `src/skin.py` now changes the shelf's
+  tilt over a longer stretch round y -.25, fading out at the edge. Full build: CLIP hits 0. v89 model in `out/v89/`.
+- A small soft patch remains right at the corner; owner has not judged it yet.
+
+## v91: ridge on the outer wing root (2026-12-29)
+- Owner saw a ridge by the hinge line near x 3 (pre-existing). The straight shoulder line landed on the wing with no rounding; `shoulder()` in
+  `src/skin.py` now keeps the radius there. Full build: CLIP hits 0. v90 model in `out/v90/`. Owner has not judged it yet.
+
+## Open: fin front floats (found 2026-12-29, not fixed)
+- Since v88 (slope B) the front bottom corner of each tail fin stands about 13 cm above the body (v87: under 1 cm at the very front). The build checks do not catch it.
