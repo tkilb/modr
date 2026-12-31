@@ -1,5 +1,0 @@
-<Project>
-  <PropertyGroup>
-    <BaseIntermediateOutputPath>$([System.IO.Path]::GetTempPath())VagabondProbe/obj/</BaseIntermediateOutputPath>
-  </PropertyGroup>
-</Project>
