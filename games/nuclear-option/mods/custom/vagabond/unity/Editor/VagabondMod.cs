@@ -12,7 +12,7 @@ using UnityEngine.Rendering;
 
 public static class VagabondMod
 {
-    private const string Key = "vagabond", Name = "FS-53 Vagabond", Code = "FS-53", Version = "0.17.0";
+    private const string Key = "vagabond", Name = "FS-53 Vagabond", Code = "FS-53", Version = "0.29.0";
     private const string Folder = "Assets/Blueprinter/Mods/Vagabond";
     private const string Game = "Assets/Blueprinter/_donotship";
     private const string StockDefinition = Game + "/MonoBehaviour/VTOLTrainer1_PLACEHOLDER.asset";
@@ -20,6 +20,9 @@ public static class VagabondMod
     private const string CanopyPrefab = Game + "/GameObject/SmallFighter1_PLACEHOLDER.prefab";     // the Vortex
 
     private const string MeshFile = "Git/modr/games/nuclear-option/mods/custom/vagabond/plugin/vagabond.mesh";
+
+    private const string VtolFile = "Git/modr/games/nuclear-option/mods/custom/vagabond/plugin/vagabond_vtol.bin";
+    private const string HoverNozzle = "nozzle_FL";               // as tools/gear/VagabondGear.cs
 
     public static void Build()
     {
@@ -127,6 +130,11 @@ public static class VagabondMod
         Number(unit, "aircraftInfo.emptyWeight", EmptyMass);
         Number(unit, "aircraftInfo.maxWeight", MaxWeight);
         Number(unit, "aircraftInfo.maxSpeed", MaxSpeed * 3.6f);
+        // the height it spawns at: where the hanging wheels just touch. The Vagrant's 1.7 would put ours in the ground
+        var spawn = unit.FindProperty("spawnOffset") ?? throw new MissingFieldException("spawnOffset");
+        var lowest = Mathf.Max(MainRadius - MainWheel.y, NoseRadius - NoseWheel.y);
+        spawn.vector3Value = new Vector3(spawn.vector3Value.x, lowest + 0.01f, spawn.vector3Value.z);
+        Debug.Log($"VAGABOND spawn height {spawn.vector3Value.y:0.00}");
         unit.ApplyModifiedPropertiesWithoutUndo();
 
         var parameters = new SerializedObject(unit.FindProperty("aircraftParameters").objectReferenceValue);
@@ -165,7 +173,7 @@ public static class VagabondMod
         MoveCockpit(aircraft.transform);
         MoveGear(aircraft.transform);
 
-        var keep = new Regex("gear_|wheel|_int(_|$)|tacscreen|throttle|joystick|wingPylon|pylon_fuselage");
+        var keep = new Regex("_int(_|$)|tacscreen|throttle|joystick|wingPylon|pylon_fuselage");
         var hidden = 0;
         foreach (var renderer in aircraft.GetComponentsInChildren<Renderer>(true))
         {
@@ -212,6 +220,13 @@ public static class VagabondMod
                 piece.AddComponent<MeshFilter>().sharedMesh = part;
                 piece.AddComponent<MeshRenderer>().sharedMaterial = material;
             }
+            // the gear doors, placed earlier by MoveGear, wear the skin's paint: that of the model part with the most triangles
+            var skin = model.GetComponentsInChildren<MeshFilter>().OrderByDescending(f => f.sharedMesh.triangles.Length)
+                .First().GetComponent<MeshRenderer>().sharedMaterial;
+            var doors = aircraft.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith($"{Key}_well_door")).ToArray();
+            if (doors.Length != 6) throw new InvalidOperationException($"expected six gear doors, found {doors.Length}");
+            foreach (var door in doors) door.sharedMaterial = skin;
+            AddHoverParts(aircraft.transform, model.transform, shader);
             AddVectoring(aircraft.transform);          // first: the burners copy the main nozzle's thrust line
             AddAfterburners(aircraft.transform, model.transform);
             model.transform.localPosition = new Vector3(0f, 0f, Forward);
@@ -229,41 +244,161 @@ public static class VagabondMod
     // firmer than the scaled Vagrant's.
     private const float NoseSpring = 1.3f, NoseDamper = 1.6f;
 
-    // The Vagrant's gear: mains at the model's y -3.5, 2.19 out, folding forward; nose at y 3.5, just ahead of the
-    // lift fan, folding forward into its well (tools/gear_f22_mockup.py).
+    // Our gear's mounts, on the aircraft's axes with Forward counted in (docs/gear_in_game.md). The wheel centres are with the
+    // strut hanging, .12 (main) and .10 (nose) below where it stands.
+    private static readonly Vector3 MainHinge = new Vector3(0.84f, -0.48f, -1.89f), MainWheel = new Vector3(1.533f, -1.60f, -1.89f);
+    private static readonly Vector3 NoseHinge = new Vector3(0f, -0.62f, 5.18f), NoseWheel = new Vector3(0f, -1.67f, 5.18f);
+    private const float MainRadius = 0.368f, NoseRadius = 0.28f;
+    private const string GearFile = "Git/modr/games/nuclear-option/mods/custom/vagabond/plugin/vagabond_gear.bin";
+
+    // The game's three legs take our hinges, wheel centres and radii, and wear our parts (tools/gear_bin.py). They still
+    // fold as the Vagrant's do: our own sequence needs the plugin.
     private static void MoveGear(Transform aircraft)
     {
+        var parts = ReadGear();
+        var shader = Shader.Find("Universal Render Pipeline/Lit") ?? throw new MissingReferenceException("URP Lit shader");
+        Material Paint(string name, float shade)
+        {
+            var material = new Material(shader);
+            material.SetColor("_BaseColor", new Color(shade, shade, shade));
+            material.SetFloat("_Cull", 0f);
+            AssetDatabase.CreateAsset(material, $"{Folder}/{Key}_{name}.mat");
+            return material;
+        }
+        var metal = Paint("gear_metal", 0.5f);
+
         var moved = 0;
-        foreach (var component in aircraft.GetComponentsInChildren<Component>(true).Where(c => c != null))
+        var worn = 0;
+        foreach (var component in aircraft.GetComponentsInChildren<Component>(true).Where(c => c != null).ToArray())
         {
             var data = new SerializedObject(component);
-            var fold = data.FindProperty("foldDegrees");
             var hinge = data.FindProperty("gearHinge")?.objectReferenceValue as Transform;
-            if (fold == null || hinge == null) continue;
+            if (data.FindProperty("foldDegrees") == null || hinge == null) continue;
 
-            var at = aircraft.InverseTransformPoint(hinge.position);
-            var nose = Mathf.Abs(at.x) < 0.5f;
-            var offset = aircraft.TransformVector(nose
-                ? new Vector3(0f, 0f, Forward - 0.19f)
-                : new Vector3(Mathf.Sign(at.x) * 0.55f, -0.052f, Forward - 1.95f));
+            var nose = Mathf.Abs(aircraft.InverseTransformPoint(hinge.position).x) < 0.5f;
+            var side = nose ? 0f : Mathf.Sign(aircraft.InverseTransformPoint(hinge.position).x);
+            Vector3 Place(Vector3 v) => aircraft.TransformPoint(new Vector3(side * v.x, v.y, v.z));
+            Transform Field(string name) => data.FindProperty(name)?.objectReferenceValue switch
+            {
+                Transform t => t,
+                Component c => c.transform,
+                GameObject g => g.transform,
+                _ => throw new MissingFieldException(name),
+            };
+
+            var offset = Place(nose ? NoseHinge : MainHinge) - hinge.position;
             hinge.position += offset;
             var arms = data.FindProperty("movingParts");                // what the drag struts point at
             for (var i = 0; arms != null && i < arms.arraySize; i++)
                 if (arms.GetArrayElementAtIndex(i).FindPropertyRelative("target").objectReferenceValue is Transform target
                     && !target.IsChildOf(hinge))
                     target.position += offset;
-            fold.floatValue = nose ? -90f : Mathf.Sign(fold.floatValue) * 96f;
-            if (!nose) data.FindProperty("hingeFoldMotion").vector3Value = new Vector3(0f, -0.2f, 0f);
+
+            Transform unsprung = Field("unsprung"), bumpStop = Field("bumpStop"), axle = Field("axle");
+            var down = Place(nose ? NoseWheel : MainWheel) - axle.position;
+            bumpStop.position += down;
+            if (!unsprung.IsChildOf(bumpStop)) unsprung.position += down;
+            data.FindProperty("wheelRadius").floatValue = nose ? NoseRadius : MainRadius;
             if (nose)                                                    // tougher for hard VTOL touchdowns
             {
                 data.FindProperty("springRate").floatValue *= NoseSpring;
                 data.FindProperty("dampingRate").floatValue *= NoseDamper;
             }
+            // our fold: the nose 90 degrees forward, the mains 90 degrees out. The game turns a hinge about its own x,
+            // so a main hinge goes under a frame whose x points forward
+            var frame = new GameObject("vagabond_fold").transform;
+            frame.SetParent(hinge.parent, false);
+            frame.SetPositionAndRotation(hinge.position, aircraft.rotation * Quaternion.Euler(0f, nose ? 0f : -90f, 0f));
+            var children = hinge.Cast<Transform>().ToArray();
+            foreach (var child in children) child.SetParent(frame, true);
+            hinge.SetParent(frame, false);
+            hinge.localPosition = Vector3.zero;
+            hinge.localRotation = Quaternion.identity;
+            foreach (var child in children) child.SetParent(hinge, true);
+            var fold = nose ? -90f : side * 90f;
+            data.FindProperty("foldDegrees").floatValue = fold;
+            data.FindProperty("hingeFoldMotion").vector3Value = Vector3.zero;
+            data.FindProperty("strutRotation").floatValue = 0f;               // the Vagrant twists its wheels flat; ours do not
+            data.FindProperty("strutRotationTransform").objectReferenceValue = null;
             data.ApplyModifiedPropertiesWithoutUndo();
             moved++;
+            // for the gear plugin (tools/gear): the aircraft's frame as this leg's mount sees it, and under it where each
+            // part stands with the gear down. The game splits the aircraft into its parts, so nothing can hang on the root
+            var home = new GameObject("vagabond_home").transform;
+            home.SetParent(frame, false);
+            home.SetPositionAndRotation(aircraft.position, aircraft.rotation);
+            void Rest(string name, Transform piece)
+            {
+                var mark = new GameObject(name).transform;
+                mark.SetParent(home, false);
+                mark.SetPositionAndRotation(piece.position, piece.rotation);
+            }
+            hinge.localEulerAngles = new Vector3(fold, 0f, 0f);
+            Debug.Log($"VAGABOND fold x {side}: wheel up at {aircraft.InverseTransformPoint(axle.position):0.00}");
+            hinge.localRotation = Quaternion.identity;
+
+            // the wheels are the Revoker's own, textured, at our radius, in place of our unpainted copies
+            var donor = Load<GameObject>(RevokerPrefab).GetComponentsInChildren<Component>(true).Where(c => c != null)
+                .Select(c => new SerializedObject(c))
+                .Where(d => d.FindProperty("gearHinge")?.objectReferenceValue is Transform h && d.FindProperty("wheels") != null
+                    && Mathf.Abs(h.root.InverseTransformPoint(h.position).x) > 0.5f
+                    && Mathf.Sign(h.root.InverseTransformPoint(h.position).x) == (side < 0f ? -1f : 1f))
+                .First();
+            Transform As(UnityEngine.Object o) => o is GameObject g ? g.transform : ((Component)o).transform;
+            var wheel = As(data.FindProperty("wheels").GetArrayElementAtIndex(0).objectReferenceValue);
+            var theirs = As(donor.FindProperty("wheels").GetArrayElementAtIndex(0).objectReferenceValue);
+            Wear(wheel, theirs);
+            wheel.localScale = theirs.localScale * ((nose ? NoseRadius : MainRadius) / donor.FindProperty("wheelRadius").floatValue);
+            wheel.GetComponent<MeshRenderer>().enabled = true;
+            var wheelName = nose ? "nose_wheel" : side < 0f ? "main_wheel-1" : "main_wheel1";
+            wheel.name = $"vagabond_{wheelName}";
+            Rest(wheelName, wheel);
+
+            var attached = Field("attachedPart");
+            foreach (var part in parts)
+            {
+                var name = part.Key;
+                if (name.Contains("wheel")) continue;
+                var door = name.StartsWith("well_door");
+                var onNose = name.StartsWith("nose_") || name.StartsWith("well_door_nose");
+                if (onNose != nose || (!nose && name.EndsWith("-1") != side < 0f)) continue;
+                var under = name.Contains("wheel") || name.Contains("strut") || name.Contains("link_low") ? unsprung
+                    : name.Contains("_ram_") || door ? attached : hinge;
+                var corners = part.Value.Select(v => aircraft.TransformPoint(v + new Vector3(0f, 0f, Forward))).ToArray();
+                var piece = new GameObject($"vagabond_{name}") { layer = aircraft.gameObject.layer };
+                piece.transform.SetParent(under, false);
+                var mesh = new Mesh
+                {
+                    vertices = corners.Select(piece.transform.InverseTransformPoint).ToArray(),
+                    triangles = Enumerable.Range(0, corners.Length).ToArray(),
+                };
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                AssetDatabase.CreateAsset(mesh, $"{Folder}/{Key}_{name}.asset");
+                piece.AddComponent<MeshFilter>().sharedMesh = mesh;
+                piece.AddComponent<MeshRenderer>().sharedMaterial = metal;        // the doors are repainted with the model
+                Rest(name, piece.transform);
+                worn++;
+            }
         }
         if (moved != 3) throw new InvalidOperationException($"expected three gear legs, moved {moved}");
-        Debug.Log("VAGABOND gear: moved to the model's mounts");
+        if (worn != parts.Keys.Count(n => !n.Contains("wheel"))) throw new InvalidOperationException($"{parts.Count} gear parts, {worn} hung on a leg");
+        Debug.Log($"VAGABOND gear: moved to our mounts, {worn} parts on");
+    }
+
+    private static Dictionary<string, Vector3[]> ReadGear()
+    {
+        var source = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), GearFile);
+        using var reader = new BinaryReader(File.OpenRead(source));
+        var parts = new Dictionary<string, Vector3[]>();
+        for (var i = reader.ReadInt32(); i > 0; i--)
+        {
+            var name = reader.ReadString();
+            var corners = new Vector3[reader.ReadInt32()];
+            for (var v = 0; v < corners.Length; v++) corners[v] = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            parts.Add(name, corners);
+        }
+        return parts;
     }
 
     // The cockpit's inside, pilot, canopy and ladder go forward with the model. The cockpit parts themselves carry
@@ -363,6 +498,7 @@ public static class VagabondMod
         pilot.position += frame.TransformPoint(vortexFrame.InverseTransformPoint(Eye(vortexFrame.root).position)) - Eye(aircraft).position;
         Swap("pilot/EjectionSeat", "pilot/EjectionSeat");
 
+
         // the screen's layout goes with its panel; it is the game's own, so nothing of it is copied
         UnityEngine.Object Layout(Transform panel) => panel.GetComponents<Component>()
             .Select(c => new SerializedObject(c).FindProperty("tacScreenUIPrefab")).First(p => p != null).objectReferenceValue;
@@ -380,6 +516,69 @@ public static class VagabondMod
     // TEST (0.17.0): does the Vagrant's turbofan honour thrust vectoring? Pitch only, the Ifrit's numbers. The thrust
     // line becomes a child of the swivelling transform, so vectoring and the hover swivel do not overwrite each other.
     // tools/probe logs the child's angle.
+    // The lift fan's and hover vents' moving parts, shut. The gear plugin (tools/gear) opens them as far as the game has
+    // swivelled its hover nozzle from the rest kept here. They hang with the still skin, so they break as it does
+    private static void AddHoverParts(Transform aircraft, Transform model, Shader shader)
+    {
+        var nozzle = aircraft.GetComponentsInChildren<Transform>(true).First(t => t.name == HoverNozzle);
+        var home = new GameObject("vagabond_vtol").transform;
+        home.SetParent(model, false);
+        var rest = new GameObject("vtol_rest").transform;
+        rest.SetParent(home, false);
+        rest.localRotation = nozzle.localRotation;
+        var paints = new Dictionary<string, Material>();
+        var source = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), VtolFile);
+        using var reader = new BinaryReader(File.OpenRead(source));
+        var count = reader.ReadInt32();
+        for (var p = 0; p < count; p++)
+        {
+            var name = reader.ReadString();
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var submeshes = new List<int[]>();
+            var materials = new List<Material>();
+            var groups = reader.ReadInt32();
+            for (var g = 0; g < groups; g++)
+            {
+                var paint = new[] { reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle() };
+                var key = string.Join(" ", paint);
+                if (!paints.TryGetValue(key, out var material))
+                {
+                    material = new Material(shader);
+                    material.SetColor("_BaseColor", new Color(paint[0], paint[1], paint[2]).gamma);
+                    material.SetFloat("_Metallic", paint[3]);
+                    material.SetFloat("_Smoothness", 1f - paint[4]);
+                    material.SetFloat("_Cull", 0f);
+                    AssetDatabase.CreateAsset(material, $"{Folder}/{Key}_vtol_paint{paints.Count}.mat");
+                    paints[key] = material;
+                }
+                materials.Add(material);
+                var first = vertices.Count;
+                var here = reader.ReadInt32();
+                for (var v = 0; v < here; v++)
+                {
+                    vertices.Add(new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()));
+                    normals.Add(new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()));
+                }
+                var triangles = new int[reader.ReadInt32()];
+                for (var t = 0; t < triangles.Length; t++) triangles[t] = first + reader.ReadInt32();
+                submeshes.Add(triangles);
+            }
+            var mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.subMeshCount = submeshes.Count;
+            for (var g = 0; g < submeshes.Count; g++) mesh.SetTriangles(submeshes[g], g);
+            mesh.RecalculateBounds();
+            AssetDatabase.CreateAsset(mesh, $"{Folder}/{Key}_vtol_{name}.asset");
+            var piece = new GameObject($"vtol_{name}") { layer = aircraft.gameObject.layer };
+            piece.transform.SetParent(home, false);
+            piece.AddComponent<MeshFilter>().sharedMesh = mesh;
+            piece.AddComponent<MeshRenderer>().sharedMaterials = materials.ToArray();
+        }
+        Debug.Log($"VAGABOND vtol: {count} moving parts, opened by {nozzle.name}");
+    }
+
     private static void AddVectoring(Transform aircraft)
     {
         var parts = aircraft.GetComponentsInChildren<Component>(true).Where(c => c != null).ToArray();

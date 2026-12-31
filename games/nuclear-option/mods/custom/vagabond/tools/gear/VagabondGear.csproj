@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>VagabondGear</AssemblyName>
+    <RootNamespace>VagabondGear</RootNamespace>
+    <OutputPath>bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" IncludeAssets="compile" />
+    <PackageReference Include="UnityEngine.Modules" Version="2022.3.22" IncludeAssets="compile" />
+    <!-- the motion, written by tools/gear_bin.py -->
+    <EmbeddedResource Include="../../plugin/vagabond_gear.frames" LogicalName="frames" />
+    <EmbeddedResource Include="../../plugin/vagabond_vtol.frames" LogicalName="vtol" />
+  </ItemGroup>
+</Project>

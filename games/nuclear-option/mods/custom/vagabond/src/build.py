@@ -109,14 +109,11 @@ def tail_ring(y):                                        # a thin lip over the n
     return up + [(-1.06, y, .15), (1.06, y, .15)]
 grid("body_deck", [tail_ring(y) for y in (-4.45, -4.57, -4.69)], SKIN, sharp=25)
 
-# V fins (Ifrit angle and outline). SEAT_U: where each pivots on its fairing, measured along the fin from its datum
+# V fins (Ifrit angle and outline), all-moving (owner, 2026-12-30). K: (u along the fin from its datum, leading y, trailing y,
+# thickness), y before the stretch. SEAT_U: the plane the skin is flattened under. Built in skin.py, on the finished skin
 SEAT_U = -.26
 K = [(SEAT_U + .015, -2.83, -6.055, 1.27), (2.65, -5.10, -6.20, .3), (3.05, -5.41, -6.06, .1)]
-V = [tuple(a + (b-a)*i/12 for a, b in zip(p, q)) for p, q in zip(K, K[1:]) for i in range(12)] + [K[-1]]
-V[0] = (V[0][0], -3.15) + V[0][2:]                       # the root's front corner is clipped, clear of the wing root
-cant = math.radians(41)
-for s in (1, -1):
-    surface(f"vfin{s}", V, .13, SKIN, lambda u, y, h: (s*(1.38 + u*math.cos(cant) - h*math.sin(cant)), y, 0.12 + u*math.sin(cant) + h*math.cos(cant)))
+FIN_ROOT, FIN_CUT_Y, FIN_PIVOT_Y = -.11, -6.30, -6.6      # straight root; lower front corner cut at 45 degrees; turns about its span here
 core_wings = True
 exec(open(os.path.join(SRC, "wing.py")).read())
 
@@ -207,7 +204,7 @@ for o in (body, scene.collection.objects["body_deck"]):
     for v in o.data.vertices:
         x, y, z = v.co
         if y < -4.6 and abs(x) > 1.2: x = v.co.x = math.copysign(abs(x) + (1.2 - abs(x))*ease((-4.6 - y)/.9), x)      # inside the seat
-        if abs(x) > .60 and y < -4.6 and z > -.5: v.co.z += (tucked(x, z) - z)*ease((-4.6 - y)/.9)*ease((abs(x) - .60)/.15)
+        if abs(x) > .60 and y < -4.6 and z > -.5: v.co.z += (tucked(x, z) - z)*ease((-4.9 - y)/1.6)*ease((abs(x) - .60)/.15)
     o.data.update()
 
 # the belly's lower corners are chamfered from just outside the bay doors (owner, 2026-12-26)
@@ -352,17 +349,18 @@ exec(open(os.path.join(SRC, "skin.py")).read())       # one skin from spine to b
 exec(open(os.path.join(SRC, "belly.py")).read())      # the belly's shape, before the openings are cut
 
 # openings cut from the body skin
-def cut(planes, inside, keep_as=None, obj=None, dist=0, near=None):     # near: a box (x0, x1, y0, y1); only faces reaching into it are split. dist: a point this close to a plane counts as on it
+def cut(planes, inside, keep_as=None, obj=None, dist=0, near=None, top=False):     # top: the opening is in the upper skin; else that is left whole, where the planes cracked it open (owner, 2026-12-30).
+    # near: a box (x0, x1, y0, y1); only faces reaching into it are split. dist: a point this close to a plane counts as on it
     obj = obj or body
     bm = bmesh.new(); bm.from_mesh(obj.data)
     was = bm.edges.layers.int.new("was")
     for e in bm.edges: e[was] = 1
     for co, no in planes:
-        geom = bm.verts[:]+bm.edges[:]+bm.faces[:]
+        bm.normal_update(); fs = [f for f in bm.faces if top or f.normal.z < .5]
         if near:
             reach_ = lambda f, i, a, b: max(v.co[i] for v in f.verts) > a and min(v.co[i] for v in f.verts) < b
-            fs = [f for f in bm.faces if reach_(f, 0, *near[:2]) and reach_(f, 1, *near[2:])]
-            geom = list({e for f in fs for q in (f.verts, f.edges) for e in q}) + fs
+            fs = [f for f in fs if reach_(f, 0, *near[:2]) and reach_(f, 1, *near[2:])]
+        geom = list({e for f in fs for q in (f.verts, f.edges) for e in q}) + fs
         bmesh.ops.bisect_plane(bm, geom=geom, dist=dist, plane_co=co, plane_no=no)
     bm.faces.ensure_lookup_table()
     sel = [f for f in bm.faces if inside(f.calc_center_median())]
@@ -404,7 +402,7 @@ FAN_FORE = (2.97, 3.05, 2.86)
 halves = [(chevron(0, s_*W, Y0, FAN_TOOTH), toothed(s_*W, FAN_FORE), sorted((0.0, s_*W))) for s_ in (-1, 1)]
 planes = [((W, 0, 0), (1, 0, 0)), ((-W, 0, 0), (1, 0, 0)), ((0, 0, 0), (1, 0, 0))] + [q for (pa, _), (pb, _), _ in halves for q in pa + pb]
 def bay(c): return any(x0 < c.x < x1 and fa(c.x) < c.y < fb(c.x) for (_, fa), (_, fb), (x0, x1) in halves)
-top_door = cut(planes, lambda c: bay(c) and c.z > 0, "fan_door_top")
+top_door = cut(planes, lambda c: bay(c) and c.z > 0, "fan_door_top", top=True)
 # The belly doors follow the Ifrit's cuts (owner, 2026-12-26). Each end is (centre line, middle of the door, outer corner).
 # Front and rear bays meet in one point aft, shallower than the Ifrit's so the stores clear; every other end has a point
 # on each door. About 3 cm of skin between neighbours.
@@ -547,7 +545,7 @@ exec(open(os.path.join(SRC, "main_legs.py")).read())
 exec(open(os.path.join(SRC, "nose_leg.py")).read())
 
 # nose gear well: one long door a side, hinged on its outer edge, open while the gear is down
-NW, NY0, NY1, NCEIL = .21, 3.174, 4.76, -.16
+NW, NY0, NY1, NCEIL = .36, 3.33, 4.76, -.69      # wide for the flat wheel, its ceiling under the cockpit floor
 for s_ in (1, -1):
     x0, x1 = sorted((0, s_*NW))
     point = TOOTH * NW
@@ -562,7 +560,7 @@ for s_ in (1, -1):
         walls(f"fan_duct_bay_wellnose{part}{s_}", d, ceil, inner, WELL)
         mesh(f"fan_duct_bay_wellnoseroof{part}{s_}", [tuple(ceil(v.co)) for v in d.data.vertices], [list(p.vertices) for p in d.data.polygons], WELL)
         hinge = hinge_line(d, [v.co.copy() for v in d.data.vertices if abs(v.co.x - s_*NW) < 1e-3])
-        well_doors.append((d, hinge, -s_*115))          # wide, so the wheel can steer
+        well_doors.append((d, hinge, -s_*109))          # wide, so the wheel can steer, short of the lift fan's doors
     for k, yy in enumerate((3.5, 4.1, 4.65)):
         grid(f"fan_duct_bay_wellnoserib{s_}_{k}", [[(x, yy-.015, NCEIL-.001), (x, yy+.015, NCEIL-.001), (x, yy+.015, NCEIL-.025), (x, yy-.015, NCEIL-.025)] for x in (s_*.005, s_*(NW-.02))], WELL, sharp=25)
 
@@ -722,6 +720,7 @@ for o in scene.collection.objects:
             p.use_smooth = o is body or o is top_door and p.normal.z > .3
 
 shade_belly([body, door_L, door_R] + [d for d, *_ in vent_doors] + [d for d, *_ in bay_doors if "side" not in d.name] + [d for d, *_ in well_doors])
+soften_joins()
 
 # panel lines
 bpy.context.view_layer.update()
@@ -761,6 +760,16 @@ pose(0)
 os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "out", "vagabond.blend"))
 
+def fin_swing(deg):                                         # both fins, both ways, against everything that stays put
+    out = []
+    for s_ in (1, -1):
+        o = scene.collection.objects[f"vfin{s_}"]; at_ = Vector((s_*1.38, FIN_PIVOT_Y, .12)); axis = Vector((s_*ALONG[0], 0, ALONG[1]))
+        for d in (deg, -deg):
+            m = about(at_, axis, d); t = BVHTree.FromPolygons([m @ v.co for v in o.data.vertices], [p.vertices for p in o.data.polygons])
+            out += ["%s %+d/%s" % (o.name, d, b.name) for b in scene.collection.objects if b.type == "MESH" and b.name in FIN_FIXED and t.overlap(tree(b))]
+    return out
+FIN_FIXED = ("body", "body_deck", "hood1", "hood-1", "keel1", "keel-1", "wingL", "wingR")
+for deg in (0, 20, 30, 40): print("MESH fin swing", deg, "deg:", fin_swing(deg) or "clear")
 static = {o.name: tree(o) for o in scene.collection.objects if o.type == "MESH" and o.name not in core
           and not o.name.startswith(("fan_door", "fan_duct", "fan_vane", "hood", "lip", "keel", "tvane", "bay_door", "vent_", "roll_", "missile", "store", "well_door"))}
 static_names = set(static)
@@ -907,5 +916,45 @@ exec(open(os.path.join(SRC, "nose_check.py")).read())
 print("CLIP hits:", len(hits))
 
 exec(open(os.path.join(SRC, "gear_fit.py")).read())
+# one skin while the shape is being polished (owner, 2026-12-30): the wings join the body, welded along the rib. They are cut
+# into the game's parts later. The checks above still see them apart
+def one_skin():
+    import bmesh
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in (body, *wings): o.select_set(True)
+    bpy.context.view_layer.objects.active = body; bpy.ops.object.join(); wings.clear()
+    me = body.data; bm = bmesh.new(); bm.from_mesh(me); n = len(bm.verts)
+    on_rib = lambda v: abs(abs(v.co.x) - X_JOINT) < 1e-3
+    # both sides close the rib with a flat wall: left in, they keep the two skins apart along a hard edge (owner, 2026-12-30)
+    walls = [f for f in bm.faces if all(on_rib(v) for v in f.verts) and abs(f.normal.x) > .99]
+    bmesh.ops.delete(bm, geom=walls, context="FACES")
+    rim = lambda: [v for v in bm.verts if v.is_boundary and on_rib(v)]
+    # the two sides differ by up to 4 mm; the walls hid it. Each body point goes to its own wing point, nearest pairs first: the leading edge is
+    # thinner than that, and welding all within reach fused its top and bottom into a pucker (owner, 2026-12-30)
+    outside = {v: sum(abs(f.calc_center_median().x) for f in v.link_faces)/len(v.link_faces) > X_JOINT for v in rim()}
+    pairs = sorted(((a.co - b.co).length, a.index, b.index) for a in outside if not outside[a] for b in outside if outside[b] and (a.co - b.co).length < 6e-3)
+    bm.verts.ensure_lookup_table(); used, onto = set(), {}
+    for _, i, j in pairs:
+        if i in used or j in used: continue
+        used |= {i, j}; onto[bm.verts[i]] = bm.verts[j]
+    bmesh.ops.weld_verts(bm, targetmap=onto); print("MESH one skin: rib points paired", len(onto), "of", len(outside))
+    for v in rim():                                        # a point only one side has: split the other side's edge there
+        for e in [e for e in bm.edges if e.is_boundary and v not in e.verts and all(map(on_rib, e.verts))]:
+            a, b = (q.co for q in e.verts); t = (v.co - a).dot(b - a)/max((b - a).length_squared, 1e-12)
+            if 0 < t < 1 and (a.lerp(b, t) - v.co).length < 2e-3:
+                bmesh.utils.edge_split(e, e.verts[0], t)[1].co = v.co; break
+    bmesh.ops.remove_doubles(bm, verts=rim(), dist=1e-5)
+    print("MESH one skin: open edges left on the rib", sum(e.is_boundary and all(map(on_rib, e.verts)) for e in bm.edges))
+    for e in bm.edges:                                     # smooth across the rib; the leading and trailing edges stay sharp
+        if all(on_rib(v) for v in e.verts) and len(e.link_faces) == 2 and e.calc_face_angle(9) < math.radians(25): e.smooth = True
+    bm.to_mesh(me); bm.free(); me.update()
+    nor = [Vector(c.vector) for c in me.corner_normals]; fan = list(nor); one_a_fan(me, fan)
+    for l in me.loops:
+        if on_rib(me.vertices[l.vertex_index]): nor[l.index] = fan[l.index]
+    me.normals_split_custom_set(nor)
+    print("MESH one skin: wings joined to the body,", len(walls), "rib wall faces removed,", n - len(me.vertices), "points welded or dropped")
+one_skin()
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "out", "vagabond.blend"))     # again, now one skin
 exec(open(os.path.join(SRC, "poc_mesh.py")).read())
+exec(open(os.path.join(SRC, "gear_export.py")).read())
 exec(open(os.path.join(SRC, "wire.py" if os.environ.get("WIRE") else "renders.py")).read())

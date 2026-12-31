@@ -9,3 +9,8 @@ __pycache__/
 *.log
 plugin/*.dll
 plugin/*.mesh
+plugin/vagabond_gear.json
+plugin/vagabond_gear.bin
+plugin/vagabond_gear.frames
+plugin/vagabond_vtol.bin
+plugin/vagabond_vtol.frames

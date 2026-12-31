@@ -145,7 +145,7 @@ for s_, parts in zip((1, -1), zip(hoods, keels)):
 
 # the cuts leave hair-thin faces beside the opening, which shade as dark nicks: melt them into their neighbours
 bm = bmesh.new(); bm.from_mesh(body.data)
-def by_vent(p): return VX0 - .04 < abs(p.x) < VX1 + .05 and VENT_AFT[1] - .1 < p.y < VENT_FORE[1] + .1 and p.z < -.45
+def by_vent(p): return VX0 - .04 < abs(p.x) < VX1 + .05 and Y_END - 1e-3 < p.y < VENT_FORE[1] + .1 and p.z < -.45      # right to the skin's end: short of it half-joined slivers stayed (owner, 2026-12-30)
 open_ = sum(e.is_boundary for e in bm.edges)
 bmesh.ops.dissolve_degenerate(bm, dist=.0012, edges=[e for e in bm.edges if all(by_vent(v.co) for v in e.verts)])
 bm.normal_update()                                                       # and join what the lines along the doors split beyond the opening
@@ -155,6 +155,9 @@ bmesh.ops.dissolve_edges(bm, edges=[e for e in bm.edges if len(e.link_faces) == 
 bmesh.ops.dissolve_verts(bm, verts=[v for v in bm.verts if by_vent(v.co) and len(v.link_edges) == 2 and (v.link_edges[0].other_vert(v).co - v.co).angle(v.co - v.link_edges[1].other_vert(v).co, 9) < .02])     # not the opening's corners
 bm.normal_update(); fs = [f for f in bm.faces if by_vent(f.calc_center_median())]
 bmesh.ops.reverse_faces(bm, faces=[f for f in fs if f.normal.z > .2])
+for e in bm.edges:                                       # melting the hair-thin faces took the hard edge off the belly's line in places: smudges beside the vents (owner, 2026-12-30)
+    if len(e.link_faces) == 2 and all(p.y < VENT_FORE[1] + .3 and p.z < -.45 and abs(abs(p.x) - edge_x(p.y)) < 2e-3 for p in (v.co for v in e.verts)) and all(f.normal.z < -.3 for f in e.link_faces):
+        if e.calc_face_angle(0) > math.radians(4): e.smooth = False
 print("MESH vent openings: open edges", open_, "before cleaning,", sum(e.is_boundary for e in bm.edges), "after, upside-down faces", sum(f.normal.z > .2 for f in fs))
 bm.to_mesh(body.data); bm.free()
 

@@ -149,6 +149,8 @@ def relieve_corners(d):                                      # the outer face ke
         if (u < .2 or u > .75) and abs(v.co.y - MAIN_Y) > end_at(abs(v.co.x), 1 if v.co.y > MAIN_Y else -1) - .06: v.co.y -= math.copysign(RELIEF, v.co.y - MAIN_Y)
 def drop_spikes(o):                                          # the cuts leave spikes of no width on faces at the seams: they run out into the opening,
     bm = bmesh.new(); bm.from_mesh(o.data); n = 0            # show as dark slivers, and doors swing through them
+    # the skin's halves meet in two lines of points on the same spot: with the strip between them gone the spine stood open, a black line (owner, 2026-12-30)
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if v.co.z > 0 and not v.is_boundary], dist=1e-5)
     for f in list(bm.faces):
         if not (REACH[0] - .1 < f.calc_center_median().y < REACH[1] + .1): continue
         vs = list(f.verts); was = len(vs); i = 0; same = lambda p, q: (p.co - q.co).length < 2e-4

@@ -62,6 +62,8 @@ dev)
     [[ ! -f $probe ]] || ln -s "$probe" "$dev_dir/"
     hud="$mod_dir/tools/hud/bin/VagabondHud.dll"          # hides the nozzle gauge at 0 degrees, if built
     [[ ! -f $hud ]] || ln -s "$hud" "$dev_dir/"
+    gear="$mod_dir/tools/gear/bin/VagabondGear.dll"        # plays the gear and door motion, if built
+    [[ ! -f $gear ]] || ln -s "$gear" "$dev_dir/"
     status
     ;;
 play)
